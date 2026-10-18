@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Challenge } from '@/lib/db';
 import { X, Save, AlertCircle } from 'lucide-react';
 
@@ -19,56 +19,22 @@ export default function ChallengeModal({
   traderId,
   challenge,
 }: ChallengeModalProps) {
-  const [accountName, setAccountName] = useState('');
-  const [purchaseDate, setPurchaseDate] = useState('');
-  const [cost, setCost] = useState('');
-  const [phase2, setPhase2] = useState('');
-  const [phase3, setPhase3] = useState('');
-  const [phase4, setPhase4] = useState('');
-  const [phase5, setPhase5] = useState('');
-  const [phase6, setPhase6] = useState('');
-  const [phase7, setPhase7] = useState('');
-  const [phase8, setPhase8] = useState('');
-  const [phase9, setPhase9] = useState('');
-  const [closedDate, setClosedDate] = useState('');
-  const [notes, setNotes] = useState('');
+  const [accountName, setAccountName] = useState(() => challenge?.account_name || '');
+  const [purchaseDate, setPurchaseDate] = useState(() => challenge?.purchase_date || new Date().toISOString().split('T')[0]);
+  const [cost, setCost] = useState(() => (challenge?.cost ? String(Math.abs(challenge.cost)) : ''));
+  const [phase2, setPhase2] = useState(() => (challenge?.phase2_day1 !== null && challenge?.phase2_day1 !== undefined ? String(challenge.phase2_day1) : ''));
+  const [phase3, setPhase3] = useState(() => (challenge?.phase3_day2 !== null && challenge?.phase3_day2 !== undefined ? String(challenge.phase3_day2) : ''));
+  const [phase4, setPhase4] = useState(() => (challenge?.phase4_funded_day1 !== null && challenge?.phase4_funded_day1 !== undefined ? String(challenge.phase4_funded_day1) : ''));
+  const [phase5, setPhase5] = useState(() => (challenge?.phase5_funded_day2 !== null && challenge?.phase5_funded_day2 !== undefined ? String(challenge.phase5_funded_day2) : ''));
+  const [phase6, setPhase6] = useState(() => (challenge?.phase6_funded_day3 !== null && challenge?.phase6_funded_day3 !== undefined ? String(challenge.phase6_funded_day3) : ''));
+  const [phase7, setPhase7] = useState(() => (challenge?.phase7_funded_day4 !== null && challenge?.phase7_funded_day4 !== undefined ? String(challenge.phase7_funded_day4) : ''));
+  const [phase8, setPhase8] = useState(() => (challenge?.phase8_funded_day5 !== null && challenge?.phase8_funded_day5 !== undefined ? String(challenge.phase8_funded_day5) : ''));
+  const [phase9, setPhase9] = useState(() => (challenge?.phase9_payout !== null && challenge?.phase9_payout !== undefined ? String(challenge.phase9_payout) : ''));
+  const [closedDate, setClosedDate] = useState(() => challenge?.closed_date || '');
+  const [notes, setNotes] = useState(() => challenge?.notes || '');
 
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (challenge) {
-      setAccountName(challenge.account_name || '');
-      setPurchaseDate(challenge.purchase_date || '');
-      setCost(challenge.cost ? String(Math.abs(challenge.cost)) : '');
-      setPhase2(challenge.phase2_day1 !== null ? String(challenge.phase2_day1) : '');
-      setPhase3(challenge.phase3_day2 !== null ? String(challenge.phase3_day2) : '');
-      setPhase4(challenge.phase4_funded_day1 !== null ? String(challenge.phase4_funded_day1) : '');
-      setPhase5(challenge.phase5_funded_day2 !== null ? String(challenge.phase5_funded_day2) : '');
-      setPhase6(challenge.phase6_funded_day3 !== null ? String(challenge.phase6_funded_day3) : '');
-      setPhase7(challenge.phase7_funded_day4 !== null ? String(challenge.phase7_funded_day4) : '');
-      setPhase8(challenge.phase8_funded_day5 !== null ? String(challenge.phase8_funded_day5) : '');
-      setPhase9(challenge.phase9_payout !== null ? String(challenge.phase9_payout) : '');
-      setClosedDate(challenge.closed_date || '');
-      setNotes(challenge.notes || '');
-    } else {
-      setAccountName('');
-      setPurchaseDate(new Date().toISOString().split('T')[0]);
-      setCost('');
-      setPhase2('');
-      setPhase3('');
-      setPhase4('');
-      setPhase5('');
-      setPhase6('');
-      setPhase7('');
-      setPhase8('');
-      setPhase9('');
-      setClosedDate('');
-      setNotes('');
-    }
-
-    setErrorMsg('');
-  }, [challenge, isOpen]);
 
   const previewTotal = useMemo(() => {
     const costNum = cost.trim() !== '' ? -Math.abs(Number(cost) || 0) : 0;

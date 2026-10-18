@@ -367,6 +367,58 @@ Résultat Net: ${formatCurrency(setupResult.scenarios.scenarioB.netPnL)}
       </header>
 
       {/* ========================================================= */}
+      {/* LINEAR WORKFLOW: TRADE 1 -> BREAKEVEN SYNC -> TRADE 2     */}
+      {/* ========================================================= */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs backdrop-blur-md transition-colors dark:border-white/[0.08] dark:bg-[#0c0d12]">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
+          {/* Step 1: Trade 1 */}
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-violet-600 text-white font-mono text-[10px] font-bold">
+              1
+            </span>
+            <div>
+              <span className="font-semibold text-slate-900 dark:text-zinc-100">Trade 1 (Main Position)</span>
+              <p className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">
+                {direction} {instrumentType === 'futures' ? `${parsedContracts} ${futuresType}` : `${parsedCfdLots} Lots`} · SL: -${parsedSlDollars}
+              </p>
+            </div>
+          </div>
+
+          {/* Central Breakeven Sync Node */}
+          <div className="flex items-center gap-2">
+            <div className="hidden md:block h-px w-8 bg-slate-300 dark:bg-white/10" />
+            <button
+              type="button"
+              onClick={handleSyncHedgeTpWithSl1}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 font-mono text-xs font-semibold shadow-xs transition active:scale-95 ${
+                hedgeTpDollars === slDollars
+                  ? 'border-emerald-500/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-500/20'
+                  : 'border-violet-500/30 bg-violet-600 text-white hover:bg-violet-500'
+              }`}
+              title="Aligner le TP du Trade 2 sur le SL du Trade 1 pour garantir le Break-Even"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>{hedgeTpDollars === slDollars ? `✓ Breakeven Synced ($${parsedSlDollars})` : `Sync Breakeven ($${parsedSlDollars})`}</span>
+            </button>
+            <div className="hidden md:block h-px w-8 bg-slate-300 dark:bg-white/10" />
+          </div>
+
+          {/* Step 2: Trade 2 Counter-Hedge */}
+          <div className="flex items-center gap-2.5">
+            <div className="text-right">
+              <span className="font-semibold text-slate-900 dark:text-zinc-100">Trade 2 (Counter-Hedge)</span>
+              <p className="text-[11px] font-mono text-violet-600 dark:text-violet-400 font-bold">
+                {setupResult.trade2.direction} {setupResult.trade2.calculatedLots.toFixed(2)} Lots CFD
+              </p>
+            </div>
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white font-mono text-[10px] font-bold">
+              2
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* ========================================================= */}
       {/* 2. MAIN LAYOUT: TRADE 1 (45%) & TRADE 2 (55%)             */}
       {/* ========================================================= */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-6 xl:gap-7">
@@ -945,6 +997,49 @@ Résultat Net: ${formatCurrency(setupResult.scenarios.scenarioB.netPnL)}
                 {formatCurrency(setupResult.scenarios.scenarioB.netPnL)}
               </p>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================= */}
+      {/* 5. MT5 / FIX EXECUTION SYNTAX (Terminal Ready)            */}
+      {/* ========================================================= */}
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors dark:border-white/[0.08] dark:bg-[#0c0d12] sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3 dark:border-white/[0.05]">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-violet-500" />
+              <h3 className="text-sm font-bold tracking-tight text-slate-900 dark:text-zinc-100 sm:text-base">
+                MT5 &amp; FIX Execution Syntax
+              </h3>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+              Paramètres prêts à injecter sur MetaTrader 5 ou votre passerelle institutionnelle
+            </p>
+          </div>
+
+          <button
+            onClick={handleCopySetup}
+            className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-xs transition active:scale-95 ${
+              copied
+                ? 'bg-emerald-600 text-white'
+                : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200 dark:hover:bg-white/10'
+            }`}
+          >
+            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            <span>{copied ? 'Paramètres Copiés !' : 'Copier FIX / MT5 Script'}</span>
+          </button>
+        </div>
+
+        <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-950 p-4 font-mono text-xs text-emerald-400 dark:border-white/[0.06] overflow-x-auto">
+          <div className="space-y-1">
+            <p className="text-slate-500 dark:text-zinc-500">{`// ORDER SPECIFICATION · NASDAQ HEDGE ENGINE`}</p>
+            <p><span className="text-violet-400">ORDER_SYMBOL</span> = &quot;{customSpec.name}&quot;</p>
+            <p><span className="text-violet-400">ORDER_TYPE</span> = {setupResult.trade2.direction === 'BUY' ? 'ORDER_TYPE_BUY' : 'ORDER_TYPE_SELL'}</p>
+            <p><span className="text-violet-400">ORDER_VOLUME</span> = <span className="text-white font-bold">{setupResult.trade2.calculatedLots.toFixed(2)}</span> {`// ${setupResult.trade2.dollarPerPoint.toFixed(2)} $/pt`}</p>
+            <p><span className="text-violet-400">ORDER_TP_DELTA</span> = +{setupResult.trade2.tpPoints} pts {`// (+${setupResult.trade2.tpDollars})`}</p>
+            <p><span className="text-violet-400">ORDER_SL_DELTA</span> = -{setupResult.trade2.slPoints} pts {`// (-${setupResult.trade2.slDollars})`}</p>
+            <p><span className="text-violet-400">NET_OFFSET_RATIO</span> = 1.0000 {`// Target BE: $${parsedSlDollars}`}</p>
           </div>
         </div>
       </section>

@@ -1,26 +1,22 @@
 'use client';
 
 import { useTheme } from 'next-themes';
-import { useEffect, useState } from 'react';
 import { Sun, Moon, Monitor } from 'lucide-react';
+import { useIsMounted } from '@/lib/useMounted';
 
 export default function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useIsMounted();
 
   if (!mounted) {
     return (
-      <div className="flex h-9 w-[104px] items-center justify-center rounded-xl border border-slate-200 bg-slate-100/50 p-0.5 dark:border-white/[0.08] dark:bg-black/40" />
+      <div className="flex h-8 w-[92px] items-center justify-center rounded-lg border border-slate-200 bg-slate-100/50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.03]" />
     );
   }
 
   return (
     <div
-      className="flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 shadow-2xs backdrop-blur-md dark:border-white/[0.08] dark:bg-black/40"
+      className="flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 shadow-2xs backdrop-blur-md dark:border-white/[0.08] dark:bg-white/[0.03]"
       role="radiogroup"
       aria-label="Thème d'affichage"
     >

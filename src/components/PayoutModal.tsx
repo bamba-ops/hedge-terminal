@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Payout } from '@/lib/db';
 import { X, Save, AlertCircle } from 'lucide-react';
 
@@ -19,25 +19,12 @@ export default function PayoutModal({
   traderId,
   payout,
 }: PayoutModalProps) {
-  const [amount, setAmount] = useState('');
-  const [payoutDate, setPayoutDate] = useState('');
-  const [notes, setNotes] = useState('');
+  const [amount, setAmount] = useState(() => (payout?.amount ? String(payout.amount) : ''));
+  const [payoutDate, setPayoutDate] = useState(() => payout?.payout_date || new Date().toISOString().split('T')[0]);
+  const [notes, setNotes] = useState(() => payout?.notes || '');
 
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (payout) {
-      setAmount(payout.amount ? String(payout.amount) : '');
-      setPayoutDate(payout.payout_date || '');
-      setNotes(payout.notes || '');
-    } else {
-      setAmount('');
-      setPayoutDate(new Date().toISOString().split('T')[0]);
-      setNotes('');
-    }
-    setErrorMsg('');
-  }, [payout, isOpen]);
 
   if (!isOpen) return null;
 
@@ -95,7 +82,7 @@ export default function PayoutModal({
     >
       <div className="flex min-h-full items-stretch justify-center p-0 sm:items-center sm:p-4">
         <div
-          className="relative flex h-screen w-full max-w-lg flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl transition-colors dark:border-white/10 dark:bg-[#121318] sm:h-auto sm:max-h-[90vh]"
+          className="relative flex h-screen w-full max-w-lg flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl transition-colors dark:border-white/[0.08] dark:bg-[#0c0d12] sm:h-auto sm:max-h-[90vh]"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}

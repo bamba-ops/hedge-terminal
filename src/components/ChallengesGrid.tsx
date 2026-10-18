@@ -96,6 +96,25 @@ export default function ChallengesGrid({
       });
   }, [challenges, filterType, search, sortField, sortOrder]);
 
+  const columnTotals = useMemo(() => {
+    return processedChallenges.reduce(
+      (acc, c) => {
+        acc.cost += c.cost || 0;
+        acc.p2 += c.phase2_day1 || 0;
+        acc.p3 += c.phase3_day2 || 0;
+        acc.f1 += c.phase4_funded_day1 || 0;
+        acc.f2 += c.phase5_funded_day2 || 0;
+        acc.f3 += c.phase6_funded_day3 || 0;
+        acc.f4 += c.phase7_funded_day4 || 0;
+        acc.f5 += c.phase8_funded_day5 || 0;
+        acc.payout += c.phase9_payout || 0;
+        acc.total += getChallengeTotal(c);
+        return acc;
+      },
+      { cost: 0, p2: 0, p3: 0, f1: 0, f2: 0, f3: 0, f4: 0, f5: 0, payout: 0, total: 0 }
+    );
+  }, [processedChallenges]);
+
   const formatCellVal = (val: number | null) => {
     if (val === null || val === undefined) return '–';
 
@@ -291,12 +310,35 @@ export default function ChallengesGrid({
           </div>
 
           {/* VUE DESKTOP : Tableau Financier Institutionnel */}
-          <div className="hidden md:block overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-xs dark:border-white/[0.06] dark:bg-black/20">
+          <div className="hidden md:block overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-xs dark:border-white/[0.08] dark:bg-[#0c0d12]">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1280px] table-auto border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/90 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/[0.06] dark:bg-[#121318]/90 dark:text-zinc-400">
-                    <th className="sticky left-0 z-20 w-[280px] min-w-[280px] bg-slate-50 px-4 py-3 shadow-[1px_0_0_0_rgba(0,0,0,0.06)] dark:bg-[#121318] dark:shadow-[1px_0_0_0_rgba(255,255,255,0.06)]">
+                  {/* Tier 1: Group Categorization Headers */}
+                  <tr className="border-b border-slate-200/60 bg-slate-100/70 text-[9px] font-mono font-bold uppercase tracking-widest text-slate-400 dark:border-white/[0.04] dark:bg-[#08090d] dark:text-zinc-500">
+                    <th colSpan={2} className="sticky left-0 z-20 bg-slate-100/90 px-4 py-2 text-left shadow-[1px_0_0_0_rgba(0,0,0,0.06)] dark:bg-[#08090d] dark:shadow-[1px_0_0_0_rgba(255,255,255,0.06)]">
+                      ACCOUNT IDENTIFIER
+                    </th>
+                    <th colSpan={2} className="px-3 py-2 text-center border-l border-slate-200/40 dark:border-white/[0.04]">
+                      EVALUATION (PH.2 - PH.3)
+                    </th>
+                    <th colSpan={5} className="px-3 py-2 text-center border-l border-slate-200/40 dark:border-white/[0.04]">
+                      FUNDED RUN (D1 - D5)
+                    </th>
+                    <th className="px-3 py-2 text-center border-l border-slate-200/40 dark:border-white/[0.04]">
+                      SETTLEMENT
+                    </th>
+                    <th className="px-3 py-2 text-center border-l border-slate-200/40 dark:border-white/[0.04]">
+                      NET P&amp;L
+                    </th>
+                    <th colSpan={2} className="px-3 py-2 text-left border-l border-slate-200/40 dark:border-white/[0.04]">
+                      METRICS &amp; ACTIONS
+                    </th>
+                  </tr>
+
+                  {/* Tier 2: Column Names */}
+                  <tr className="border-b border-slate-200 bg-slate-50/90 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/[0.06] dark:bg-[#101218] dark:text-zinc-400">
+                    <th className="sticky left-0 z-20 w-[280px] min-w-[280px] bg-slate-50 px-4 py-3 shadow-[1px_0_0_0_rgba(0,0,0,0.06)] dark:bg-[#101218] dark:shadow-[1px_0_0_0_rgba(255,255,255,0.06)]">
                       <button
                         onClick={() => handleSort('account_name')}
                         className="flex items-center gap-1 transition hover:text-slate-900 dark:hover:text-white"
@@ -430,6 +472,51 @@ export default function ChallengesGrid({
                     );
                   })}
                 </tbody>
+
+                <tfoot className="border-t-2 border-slate-200 bg-slate-50/95 font-mono text-xs font-bold dark:border-white/10 dark:bg-[#0c0d12]">
+                  <tr>
+                    <td className="sticky left-0 z-10 px-4 py-3 bg-slate-50 dark:bg-[#0c0d12] shadow-[1px_0_0_0_rgba(0,0,0,0.06)] dark:shadow-[1px_0_0_0_rgba(255,255,255,0.06)] font-sans text-xs uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                      Total ({processedChallenges.length} comptes)
+                    </td>
+                    <td className="px-3 py-3 text-right text-slate-700 dark:text-zinc-300">
+                      {formatCellVal(columnTotals.cost)}
+                    </td>
+                    <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.p2)}`}>
+                      {formatCellVal(columnTotals.p2)}
+                    </td>
+                    <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.p3)}`}>
+                      {formatCellVal(columnTotals.p3)}
+                    </td>
+                    <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.f1)}`}>
+                      {formatCellVal(columnTotals.f1)}
+                    </td>
+                    <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.f2)}`}>
+                      {formatCellVal(columnTotals.f2)}
+                    </td>
+                    <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.f3)}`}>
+                      {formatCellVal(columnTotals.f3)}
+                    </td>
+                    <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.f4)}`}>
+                      {formatCellVal(columnTotals.f4)}
+                    </td>
+                    <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.f5)}`}>
+                      {formatCellVal(columnTotals.f5)}
+                    </td>
+                    <td className={`px-3 py-3 text-right ${getPnLColor(columnTotals.payout)}`}>
+                      {formatCellVal(columnTotals.payout)}
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-bold ${
+                        columnTotals.total >= 0
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-500/20 dark:bg-emerald-950/40 dark:text-emerald-400'
+                          : 'bg-rose-50 text-rose-700 border border-rose-500/20 dark:bg-rose-950/40 dark:text-rose-400'
+                      }`}>
+                        {formatCellVal(columnTotals.total)}
+                      </span>
+                    </td>
+                    <td colSpan={2} className="px-3 py-3" />
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </div>

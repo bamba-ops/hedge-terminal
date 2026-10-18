@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo, useState, useEffect, Fragment } from 'react';
+import { useMemo, useState, Fragment } from 'react';
 import { useTheme } from 'next-themes';
+import { useIsMounted } from '@/lib/useMounted';
 import { Challenge, Payout, Trader } from '@/lib/db';
 import {
   ResponsiveContainer,
@@ -79,12 +80,7 @@ export default function DailyProfitView({
   selectedTraderId,
 }: DailyProfitViewProps) {
   const { resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
+  const mounted = useIsMounted();
   const isDark = !mounted || resolvedTheme === 'dark';
 
   const [searchTerm, setSearchTerm] = useState('');

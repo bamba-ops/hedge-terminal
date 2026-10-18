@@ -103,7 +103,7 @@ export default function PayoutsGrid({
   );
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs transition-colors dark:border-white/[0.06] dark:bg-[#0d0e12] sm:p-5">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs transition-colors dark:border-white/[0.08] dark:bg-[#0c0d12] sm:p-5">
       {/* TOOLBAR */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -196,11 +196,11 @@ export default function PayoutsGrid({
           </div>
 
           {/* DESKTOP VIEW */}
-          <div className="hidden md:block overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-xs dark:border-white/[0.06] dark:bg-black/20">
+          <div className="hidden md:block overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-xs dark:border-white/[0.08] dark:bg-[#0c0d12]">
             <div className="overflow-x-auto">
               <table className="w-full table-auto border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/90 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/[0.06] dark:bg-[#121318]/90 dark:text-zinc-400">
+                  <tr className="border-b border-slate-200 bg-slate-50/90 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/[0.06] dark:bg-[#101218] dark:text-zinc-400">
                     <th className="px-4 py-3 w-[150px]">
                       <button
                         onClick={() => handleSort('payout_date')}
@@ -270,6 +270,19 @@ export default function PayoutsGrid({
                     </tr>
                   ))}
                 </tbody>
+
+                <tfoot className="border-t-2 border-slate-200 bg-slate-50/95 font-mono text-xs font-bold dark:border-white/10 dark:bg-[#0c0d12]">
+                  <tr>
+                    <td className="px-4 py-3 font-sans text-xs uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                      Total ({processedPayouts.length} retraits)
+                    </td>
+                    {selectedTraderId === 'all' && <td className="px-4 py-3" />}
+                    <td className="px-4 py-3 text-right text-emerald-600 dark:text-emerald-400">
+                      +{formatCurrency(totalAmount)}
+                    </td>
+                    <td colSpan={2} className="px-4 py-3" />
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </div>

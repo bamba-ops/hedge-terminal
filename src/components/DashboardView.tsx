@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Trader, Challenge, Payout } from '@/lib/db';
 import { useTraderStore } from '@/store/useTraderStore';
-import DashboardHeader from './DashboardHeader';
+import DashboardHeader, { DashboardTab } from './DashboardHeader';
 import KPICards from './KPICards';
 import AnalyticsCharts from './AnalyticsCharts';
 import ChallengesGrid from './ChallengesGrid';
@@ -56,7 +56,7 @@ export default function DashboardView({
     removePayout,
   } = useTraderStore();
 
-  const [activeTab, setActiveTab] = useState<'challenges' | 'payouts' | 'daily' | 'hedge'>('challenges');
+  const [activeTab, setActiveTab] = useState<DashboardTab>('portfolio');
   
   const [isChallengeModalOpen, setIsChallengeModalOpen] = useState(false);
   const [editingChallenge, setEditingChallenge] = useState<Challenge | null>(null);
@@ -187,7 +187,7 @@ export default function DashboardView({
   };
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-slate-50 px-3 py-4 text-slate-900 transition-colors dark:bg-[#09090b] dark:text-zinc-100 sm:px-5 sm:py-5 lg:px-6 lg:py-6 xl:px-8">
+    <div className="relative min-h-screen overflow-x-hidden bg-slate-50 px-3 py-4 text-slate-900 transition-colors dark:bg-[#08090c] dark:text-zinc-100 sm:px-5 sm:py-5 lg:px-6 lg:py-6 xl:px-8">
       <div className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-col gap-3.5 sm:gap-4 lg:gap-5">
         <DashboardHeader
           traders={traders}
@@ -198,12 +198,9 @@ export default function DashboardView({
           onEditTrader={handleEditTrader}
           onDeleteTrader={handleDeleteTrader}
           onAddChallenge={handleTriggerAddChallenge}
-        />
-
-        <TraderRandomizerWidget
-          traders={traders}
-          selectedTraderId={selectedTraderId}
-          onSelectTrader={setSelectedTraderId}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          currentPage="dashboard"
         />
 
         <InvestmentFilterBar
@@ -219,87 +216,75 @@ export default function DashboardView({
           onToggleApplyToAllViews={setApplyToAllViews}
         />
 
-        <KPICards
-          challenges={filteredChallenges}
-          payouts={filteredPayouts}
-          startDate={applyToAllViews ? startDate : undefined}
-          endDate={applyToAllViews ? endDate : undefined}
-        />
+        {/* ========================================================= */}
+        {/* PORTFOLIO VIEW (CANONICAL STITCH DASHBOARD)              */}
+        {/* ========================================================= */}
+        {activeTab === 'portfolio' && (
+          <>
+            <KPICards
+              challenges={filteredChallenges}
+              payouts={filteredPayouts}
+              startDate={applyToAllViews ? startDate : undefined}
+              endDate={applyToAllViews ? endDate : undefined}
+            />
 
-        <AnalyticsCharts challenges={filteredChallenges} />
+            {/* 80/20 Analytics Row: 80% Running Equity Curve & Risk Stats + 20% Trader Randomizer */}
+            <div className="grid grid-cols-1 gap-3.5 sm:gap-4 lg:grid-cols-12 lg:gap-5 items-start">
+              <div className="lg:col-span-8 xl:col-span-9">
+                <AnalyticsCharts challenges={filteredChallenges} />
+              </div>
+              <div className="lg:col-span-4 xl:col-span-3">
+                <TraderRandomizerWidget
+                  traders={traders}
+                  selectedTraderId={selectedTraderId}
+                  onSelectTrader={setSelectedTraderId}
+                />
+              </div>
+            </div>
 
-        {/* Tabs Bar */}
-        <div className="flex items-center gap-1 self-start rounded-xl border border-slate-200 bg-slate-100/90 p-1 shadow-xs backdrop-blur-md transition-colors dark:border-white/[0.06] dark:bg-[#111216]/90">
-          <button
-            onClick={() => setActiveTab('challenges')}
-            className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-tight transition ${
-              activeTab === 'challenges'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/90 dark:bg-white/10 dark:text-white dark:border-transparent'
-                : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-transparent dark:hover:text-zinc-200'
-            }`}
-          >
-            Challenges
-            <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold transition-colors ${
-              activeTab === 'challenges' 
-                ? 'bg-violet-100 text-violet-700 dark:bg-violet-600/30 dark:text-violet-300' 
-                : 'bg-slate-200/70 text-slate-600 dark:bg-white/[0.05] dark:text-zinc-500'
-            }`}>
-              {filteredChallenges.length}
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab('payouts')}
-            className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-tight transition ${
-              activeTab === 'payouts'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/90 dark:bg-white/10 dark:text-white dark:border-transparent'
-                : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-transparent dark:hover:text-zinc-200'
-            }`}
-          >
-            Retraits
-            <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold transition-colors ${
-              activeTab === 'payouts' 
-                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' 
-                : 'bg-slate-200/70 text-slate-600 dark:bg-white/[0.05] dark:text-zinc-500'
-            }`}>
-              {filteredPayouts.length}
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab('daily')}
-            className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-tight transition ${
-              activeTab === 'daily'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/90 dark:bg-white/10 dark:text-white dark:border-transparent'
-                : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-transparent dark:hover:text-zinc-200'
-            }`}
-          >
-            Journalier
-            <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold transition-colors ${
-              activeTab === 'daily' 
-                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' 
-                : 'bg-slate-200/70 text-slate-600 dark:bg-white/[0.05] dark:text-zinc-500'
-            }`}>
-              /jour
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab('hedge')}
-            className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-tight transition ${
-              activeTab === 'hedge'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/90 dark:bg-white/10 dark:text-white dark:border-transparent'
-                : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-transparent dark:hover:text-zinc-200'
-            }`}
-          >
-            Hedge Calculator
-            <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold transition-colors ${
-              activeTab === 'hedge' 
-                ? 'bg-violet-100 text-violet-700 dark:bg-violet-600/30 dark:text-violet-300' 
-                : 'bg-slate-200/70 text-slate-600 dark:bg-white/[0.05] dark:text-zinc-500'
-            }`}>
-              NQ
-            </span>
-          </button>
-        </div>
+            {/* Quick Secondary Navigation Sub-bar */}
+            <div className="flex items-center justify-between border-t border-slate-200/60 pt-2 dark:border-white/[0.04]">
+              <div className="flex items-center gap-1 self-start rounded-xl border border-slate-200 bg-slate-100/90 p-1 shadow-xs backdrop-blur-md transition-colors dark:border-white/[0.06] dark:bg-[#111216]/90">
+                <button
+                  onClick={() => setActiveTab('challenges')}
+                  className="flex items-center gap-2 rounded-lg px-3 py-1 text-xs font-semibold tracking-tight text-slate-700 transition hover:bg-white hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white"
+                >
+                  Vue Détaillée Challenges
+                  <span className="rounded-md bg-violet-100 px-1.5 py-0.5 text-[10px] font-mono font-bold text-violet-700 dark:bg-violet-600/30 dark:text-violet-300">
+                    {filteredChallenges.length}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('daily')}
+                  className="flex items-center gap-2 rounded-lg px-3 py-1 text-xs font-semibold tracking-tight text-slate-700 transition hover:bg-white hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white"
+                >
+                  Journalier
+                </button>
+                <button
+                  onClick={() => setActiveTab('payouts')}
+                  className="flex items-center gap-2 rounded-lg px-3 py-1 text-xs font-semibold tracking-tight text-slate-700 transition hover:bg-white hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white"
+                >
+                  Retraits
+                  <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-mono font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    {filteredPayouts.length}
+                  </span>
+                </button>
+              </div>
+            </div>
 
+            <ChallengesGrid
+              challenges={filteredChallenges}
+              onEditChallenge={handleTriggerEditChallenge}
+              onDeleteChallenge={handleDeleteChallenge}
+              onAddChallenge={handleTriggerAddChallenge}
+              canAddChallenge={canAddChallenge}
+            />
+          </>
+        )}
+
+        {/* ========================================================= */}
+        {/* INDIVIDUAL WORKSTATION TABS                               */}
+        {/* ========================================================= */}
         {activeTab === 'challenges' && (
           <ChallengesGrid
             challenges={filteredChallenges}
@@ -337,6 +322,7 @@ export default function DashboardView({
 
         {isChallengeModalOpen && (
           <ChallengeModal
+            key={editingChallenge?.id || 'new-challenge'}
             isOpen={isChallengeModalOpen}
             onClose={() => setIsChallengeModalOpen(false)}
             onSave={handleSaveChallenge}
@@ -347,6 +333,7 @@ export default function DashboardView({
 
         {isPayoutModalOpen && (
           <PayoutModal
+            key={editingPayout?.id || 'new-payout'}
             isOpen={isPayoutModalOpen}
             onClose={() => setIsPayoutModalOpen(false)}
             onSave={handleSavePayout}

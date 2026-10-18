@@ -63,14 +63,16 @@ export default function InvestmentFilterBar({
   const isAllHistoryActive = !startDate && !endDate;
 
   return (
-    <div className="relative z-10 flex min-h-[44px] flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/90 px-3.5 py-1.5 shadow-xs backdrop-blur-xl transition-colors dark:border-white/[0.05] dark:bg-[#111216]/80">
+    <div className="relative z-10 flex min-h-[44px] flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white/95 px-3.5 py-1.5 shadow-xs backdrop-blur-xl transition-colors dark:border-white/[0.08] dark:bg-[#0f1117]">
       {/* GAUCHE : Presets temporels (Segmented Control) */}
       <div className="flex flex-wrap items-center gap-1">
-        <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mr-1.5">Période :</span>
+        <span className="font-mono text-xs font-semibold text-slate-500 dark:text-zinc-400 mr-1.5">
+          Période :
+        </span>
 
         <button
           onClick={handleResetDates}
-          className={`rounded-xl px-2.5 py-1 text-xs font-medium transition ${
+          className={`rounded-lg px-2.5 py-1 text-xs font-mono transition ${
             isAllHistoryActive
               ? 'bg-slate-100 text-slate-900 font-semibold border border-slate-300/80 shadow-2xs dark:bg-white/10 dark:text-white dark:border-transparent'
               : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-200'
@@ -81,7 +83,7 @@ export default function InvestmentFilterBar({
 
         <button
           onClick={handlePresetAugust1}
-          className={`rounded-xl px-2.5 py-1 text-xs font-medium transition ${
+          className={`rounded-lg px-2.5 py-1 text-xs font-mono transition ${
             isAugustPresetActive
               ? 'bg-violet-100 text-violet-700 font-semibold dark:bg-violet-600/30 dark:text-violet-200'
               : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-200'
@@ -92,30 +94,30 @@ export default function InvestmentFilterBar({
 
         <button
           onClick={handlePresetCurrentMonth}
-          className="rounded-xl px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-200"
+          className="rounded-lg px-2.5 py-1 text-xs font-mono text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-200"
         >
           Mois en cours
         </button>
 
         <button
           onClick={handlePresetLast30Days}
-          className="rounded-xl px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-200"
+          className="rounded-lg px-2.5 py-1 text-xs font-mono text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-200"
         >
           30 jours
         </button>
 
         <button
           onClick={handlePresetYTD}
-          className="rounded-xl px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-200"
+          className="rounded-lg px-2.5 py-1 text-xs font-mono text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-200"
         >
-          {currentYear}
+          {currentYear} (YTD)
         </button>
       </div>
 
       {/* DROITE : Date inputs combinés + Checkbox portée globale */}
       <div className="flex flex-wrap items-center gap-2.5 sm:gap-4">
         {/* Date inputs group */}
-        <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 transition-colors dark:border-white/[0.06] dark:bg-black/30 dark:text-zinc-300">
+        <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 transition-colors dark:border-white/[0.08] dark:bg-black/40 dark:text-zinc-300">
           <Calendar className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-400" />
           <input
             type="date"
@@ -145,7 +147,7 @@ export default function InvestmentFilterBar({
         </div>
 
         {/* Portée globale toggle */}
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-zinc-400 select-none">
+        <label className="flex cursor-pointer items-center gap-2 text-xs font-mono text-slate-600 dark:text-zinc-400 select-none">
           <input
             type="checkbox"
             checked={applyToAllViews}

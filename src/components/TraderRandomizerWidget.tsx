@@ -6,7 +6,6 @@ import {
   Dices,
   Sparkles,
   Check,
-  RotateCcw,
   ArrowRight,
   Trash2,
   Volume2,
@@ -73,37 +72,43 @@ export default function TraderRandomizerWidget({
 }: TraderRandomizerWidgetProps) {
   const [isRolling, setIsRolling] = useState(false);
   const [displayedTrader, setDisplayedTrader] = useState<Trader | null>(null);
-  const [chosenTrader, setChosenTrader] = useState<Trader | null>(null);
-  const [history, setHistory] = useState<string[]>([]);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+
+  // Lazy initialize state from localStorage to avoid cascading render lint errors
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    const saved = localStorage.getItem('random_sound_enabled');
+    return saved !== null ? saved === 'true' : true;
+  });
+
+  const [history, setHistory] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const saved = localStorage.getItem('random_trader_history');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [chosenTrader, setChosenTrader] = useState<Trader | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const savedId = localStorage.getItem('last_random_trader_id');
+      if (savedId) {
+        return traders.find((t) => t.id === savedId) || null;
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  });
+
   const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set());
   const [isPoolMenuOpen, setIsPoolMenuOpen] = useState(false);
 
-  const lastChosenIdRef = useRef<string | null>(null);
+  const lastChosenIdRef = useRef<string | null>(chosenTrader ? chosenTrader.id : null);
   const animationTimerRef = useRef<NodeJS.Timeout | null>(null);
   const poolRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    try {
-      const savedId = localStorage.getItem('last_random_trader_id');
-      const savedHistory = localStorage.getItem('random_trader_history');
-      const savedSound = localStorage.getItem('random_sound_enabled');
-
-      if (savedSound !== null) setSoundEnabled(savedSound === 'true');
-
-      if (savedId) {
-        lastChosenIdRef.current = savedId;
-        const found = traders.find((t) => t.id === savedId);
-        if (found) {
-          setChosenTrader(found);
-          setDisplayedTrader(found);
-        }
-      }
-      if (savedHistory) setHistory(JSON.parse(savedHistory));
-    } catch {
-      // Ignore
-    }
-  }, [traders]);
 
   // Click outside listener for pool menu
   useEffect(() => {
@@ -151,52 +156,48 @@ export default function TraderRandomizerWidget({
   const handleRoll = () => {
     if (activePool.length === 0 || isRolling) return;
 
-    // Guaranteed anti-consecutive duplicate
-    const eligibleTraders =
-      activePool.length > 1
-        ? activePool.filter((t) => t.id !== lastChosenIdRef.current)
-        : activePool;
+    let candidatePool = activePool;
+    if (activePool.length > 1 && lastChosenIdRef.current) {
+      const filtered = activePool.filter((t) => t.id !== lastChosenIdRef.current);
+      if (filtered.length > 0) candidatePool = filtered;
+    }
 
-    const randomIndex = Math.floor(Math.random() * eligibleTraders.length);
-    const selected = eligibleTraders[randomIndex];
+    const winner = candidatePool[Math.floor(Math.random() * candidatePool.length)];
+    lastChosenIdRef.current = winner.id;
 
     setIsRolling(true);
+    setChosenTrader(null);
+
     let step = 0;
     const totalSteps = 16;
-    let speed = 40;
+    let delay = 50;
 
     const runStep = () => {
-      step++;
-      const randomFlicker = activePool[Math.floor(Math.random() * activePool.length)];
-      setDisplayedTrader(randomFlicker);
+      const randomIndex = Math.floor(Math.random() * activePool.length);
+      setDisplayedTrader(activePool[randomIndex]);
 
       if (soundEnabled) playTickSound();
 
-      if (step >= totalSteps) {
-        setDisplayedTrader(selected);
-        setChosenTrader(selected);
-        lastChosenIdRef.current = selected.id;
-
+      step += 1;
+      if (step < totalSteps) {
+        delay += 15;
+        animationTimerRef.current = setTimeout(runStep, delay);
+      } else {
+        setDisplayedTrader(winner);
+        setChosenTrader(winner);
+        setIsRolling(false);
         if (soundEnabled) playWinSound();
 
         setHistory((prev) => {
-          const nextHistory = [selected.name, ...prev.slice(0, 4)];
+          const next = [winner.name, ...prev.filter((n) => n !== winner.name)].slice(0, 5);
           try {
-            localStorage.setItem('last_random_trader_id', selected.id);
-            localStorage.setItem('random_trader_history', JSON.stringify(nextHistory));
+            localStorage.setItem('random_trader_history', JSON.stringify(next));
+            localStorage.setItem('last_random_trader_id', winner.id);
           } catch {
             // ignore
           }
-          return nextHistory;
+          return next;
         });
-
-        setIsRolling(false);
-      } else {
-        if (step > 11) speed += 40;
-        else if (step > 7) speed += 20;
-        else if (step > 4) speed += 10;
-
-        animationTimerRef.current = setTimeout(runStep, speed);
       }
     };
 
@@ -221,42 +222,41 @@ export default function TraderRandomizerWidget({
   const isCurrentActive = Boolean(chosenTrader && selectedTraderId === chosenTrader.id);
 
   return (
-    <div className="relative z-20 flex min-h-[48px] flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/90 px-3.5 py-2 shadow-xs backdrop-blur-xl transition-colors dark:border-white/[0.05] dark:bg-[#111216]/90">
+    <div className="relative z-20 flex min-h-[46px] flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white/95 px-3 py-2 shadow-xs backdrop-blur-xl transition-colors dark:border-white/[0.08] dark:bg-[#0f1117]">
       {/* GAUCHE : Bouton de tirage + Cadre résultat & activation */}
-      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-        {/* Bouton de tirage compact */}
+      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
         <button
           onClick={handleRoll}
           disabled={isRolling || activePool.length === 0}
-          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl bg-violet-600/90 px-3 text-xs font-semibold text-white shadow-sm shadow-violet-950/40 transition hover:bg-violet-600 active:scale-95 disabled:opacity-40"
-          title="Tirer un trader au sort pour démarrer la session"
+          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-violet-500 active:scale-95 disabled:opacity-40"
+          title="Tirer un profil trader au sort pour démarrer la session"
         >
           <Dices className={`h-3.5 w-3.5 ${isRolling ? 'animate-spin' : ''}`} />
-          <span>{isRolling ? 'Tirage...' : chosenTrader ? 'Relancer' : 'Lancer le tirage'}</span>
+          <span>{isRolling ? 'Tirage...' : chosenTrader ? 'Relancer' : 'Pick Next Profile'}</span>
         </button>
 
-        {/* Cadre de résultat compact */}
-        <div className="flex h-8 min-w-[130px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-100/70 px-3 text-xs transition-colors dark:border-white/[0.07] dark:bg-black/40">
+        {/* Cadre de résultat */}
+        <div className="flex h-8 min-w-[140px] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs transition-colors dark:border-white/[0.08] dark:bg-black/40">
           {isRolling ? (
             <span className="font-mono font-bold text-violet-600 dark:text-violet-400 animate-pulse">
               🎲 {displayedTrader?.name}...
             </span>
           ) : chosenTrader ? (
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-zinc-500">Départ :</span>
-              <span className="font-bold text-slate-800 dark:text-zinc-100">{chosenTrader.name}</span>
+              <span className="text-[10px] font-mono font-bold uppercase text-slate-500 dark:text-zinc-500">Locked:</span>
+              <span className="font-mono font-bold text-slate-900 dark:text-zinc-100">{chosenTrader.name}</span>
             </div>
           ) : (
-            <span className="text-slate-500 dark:text-zinc-500 text-[11px]">En attente de tirage</span>
+            <span className="text-slate-400 dark:text-zinc-500 text-[11px] font-mono">En attente de tirage</span>
           )}
         </div>
 
-        {/* Bouton d'activation rapide vers le trader */}
+        {/* Bouton d'activation rapide */}
         {chosenTrader && !isRolling && (
           <button
             onClick={handleApply}
             disabled={isCurrentActive}
-            className={`inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-xs font-medium transition ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-mono font-medium transition ${
               isCurrentActive
                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 cursor-default'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70 hover:text-slate-900 dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white'
@@ -270,7 +270,7 @@ export default function TraderRandomizerWidget({
               </>
             ) : (
               <>
-                <span>Commencer avec {chosenTrader.name}</span>
+                <span>Activer</span>
                 <ArrowRight className="h-3 w-3 text-slate-400 dark:text-zinc-400" />
               </>
             )}
@@ -278,47 +278,46 @@ export default function TraderRandomizerWidget({
         )}
       </div>
 
-      {/* DROITE : Pool compact ▾ + Anti-doublon + Historique + Son */}
-      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-        {/* Micro-badge anti-doublon */}
+      {/* DROITE : Pool compact + Anti-doublon + Historique + Son */}
+      <div className="flex flex-wrap items-center gap-2">
         <span
-          className="hidden items-center gap-1 rounded-lg bg-slate-100/80 px-2 py-1 text-[10px] font-medium text-slate-600 dark:bg-white/[0.03] dark:text-zinc-400 lg:inline-flex"
-          title="Garantit qu'aucun trader n'est tiré 2 fois consécutivement"
+          className="hidden items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-mono text-slate-600 dark:bg-white/[0.03] dark:text-zinc-400 lg:inline-flex"
+          title="Garantit qu'aucun trader n'est tiré 2 fois de suite"
         >
           <Sparkles className="h-2.5 w-2.5 text-violet-500 dark:text-violet-400" />
-          Anti-doublon actif
+          Anti-doublon
         </span>
 
         {/* Popover du Pool d'IDs */}
         <div className="relative" ref={poolRef}>
           <button
             onClick={() => setIsPoolMenuOpen(!isPoolMenuOpen)}
-            className="flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:border-white/[0.07] dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
-            title="Gérer les traders inclus dans le tirage"
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-mono font-medium text-slate-700 transition hover:bg-slate-100 dark:border-white/[0.08] dark:bg-white/[0.02] dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+            title="Gérer les profils inclus dans le tirage"
           >
-            <span>Pool : {activePool.length} IDs</span>
-            <ChevronDown className={`h-3 w-3 text-slate-400 dark:text-zinc-400 transition-transform ${isPoolMenuOpen ? 'rotate-180' : ''}`} />
+            <span>Pool: {activePool.length} IDs</span>
+            <ChevronDown className={`h-3 w-3 text-slate-400 transition-transform dark:text-zinc-400 ${isPoolMenuOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {isPoolMenuOpen && (
-            <div className="absolute right-0 top-full mt-1.5 w-52 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl backdrop-blur-2xl animate-fade-in z-50 dark:border-white/10 dark:bg-[#121318]">
-              <div className="mb-1.5 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
+            <div className="absolute right-0 top-full mt-1.5 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-xl backdrop-blur-2xl animate-fade-in z-50 dark:border-white/10 dark:bg-[#0f1117]">
+              <div className="mb-1.5 px-2 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-500">
                 Inclus dans le tirage
               </div>
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 max-h-48 overflow-y-auto">
                 {traders.map((t) => {
                   const isExcluded = excludedIds.has(t.id);
                   return (
                     <button
                       key={t.id}
                       onClick={() => toggleExclude(t.id)}
-                      className={`flex w-full items-center justify-between rounded-xl px-2 py-1 text-xs transition ${
+                      className={`flex w-full items-center justify-between rounded-lg px-2 py-1 text-xs font-mono transition ${
                         !isExcluded
                           ? 'text-slate-700 hover:bg-slate-100 dark:text-zinc-200 dark:hover:bg-white/[0.06]'
                           : 'text-slate-400 line-through hover:bg-slate-50 dark:text-zinc-500 dark:hover:bg-white/[0.03]'
                       }`}
                     >
-                      <span>{t.name}</span>
+                      <span className="truncate">{t.name}</span>
                       <span className={`h-2 w-2 rounded-full ${!isExcluded ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-zinc-700'}`} />
                     </button>
                   );
@@ -328,14 +327,14 @@ export default function TraderRandomizerWidget({
           )}
         </div>
 
-        {/* Tags d'historique + Vider */}
+        {/* Historique */}
         {history.length > 0 && (
-          <div className="flex items-center gap-1 border-l border-slate-200 pl-2 dark:border-white/[0.06]">
-            <div className="hidden sm:flex items-center gap-1">
+          <div className="flex items-center gap-1 border-l border-slate-200 pl-2 dark:border-white/[0.08]">
+            <div className="hidden sm:flex items-center gap-1 font-mono text-[11px]">
               {history.slice(0, 3).map((name, idx) => (
                 <span
                   key={`${name}-${idx}`}
-                  className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-white/[0.04] dark:text-zinc-400"
+                  className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600 dark:bg-white/[0.04] dark:text-zinc-400"
                 >
                   {name}
                 </span>
@@ -344,7 +343,7 @@ export default function TraderRandomizerWidget({
             <button
               onClick={handleFlushHistory}
               className="p-1 text-slate-400 transition hover:text-rose-500 dark:text-zinc-500 dark:hover:text-rose-400"
-              title="Vider l'historique du tirage"
+              title="Vider l'historique"
             >
               <Trash2 className="h-3 w-3" />
             </button>
@@ -354,7 +353,7 @@ export default function TraderRandomizerWidget({
         {/* Toggle son */}
         <button
           onClick={toggleSound}
-          className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:text-zinc-500 dark:hover:bg-white/[0.05] dark:hover:text-zinc-300"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:text-zinc-500 dark:hover:bg-white/[0.05] dark:hover:text-zinc-300"
           title={soundEnabled ? 'Désactiver le son' : 'Activer le son'}
         >
           {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
