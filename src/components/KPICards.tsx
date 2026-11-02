@@ -3,6 +3,11 @@
 import React, { useMemo } from 'react';
 import { Challenge, Payout } from '@/lib/db';
 import {
+  getChallengeDailyLosses,
+  getChallengeTotal,
+  hasPositiveChallengePhase,
+} from '@/lib/challengePhases';
+import {
   TrendingUp,
   TrendingDown,
   DollarSign,
@@ -25,21 +30,6 @@ export default function KPICards({ challenges, payouts = [] }: KPICardsProps) {
   const totalPayouts = useMemo(() => {
     return payouts.reduce((sum, p) => sum + (p.amount || 0), 0);
   }, [payouts]);
-
-  // Helper: calculate total PnL for a challenge
-  const getChallengeTotal = (c: Challenge) => {
-    return (
-      (c.cost || 0) +
-      (c.phase2_day1 || 0) +
-      (c.phase3_day2 || 0) +
-      (c.phase4_funded_day1 || 0) +
-      (c.phase5_funded_day2 || 0) +
-      (c.phase6_funded_day3 || 0) +
-      (c.phase7_funded_day4 || 0) +
-      (c.phase8_funded_day5 || 0) +
-      (c.phase9_payout || 0)
-    );
-  };
 
   const challengeTotals = useMemo(() => challenges.map(getChallengeTotal), [challenges]);
 
@@ -73,18 +63,7 @@ export default function KPICards({ challenges, payouts = [] }: KPICardsProps) {
       const total = getChallengeTotal(c);
       if (total >= 0) return sum;
 
-      const hasPositivePhase = [
-        c.phase2_day1,
-        c.phase3_day2,
-        c.phase4_funded_day1,
-        c.phase5_funded_day2,
-        c.phase6_funded_day3,
-        c.phase7_funded_day4,
-        c.phase8_funded_day5,
-        c.phase9_payout,
-      ].some((val) => val !== null && val > 0);
-
-      if (hasPositivePhase) {
+      if (hasPositiveChallengePhase(c)) {
         return sum + total;
       }
       return sum;
@@ -95,22 +74,7 @@ export default function KPICards({ challenges, payouts = [] }: KPICardsProps) {
 
   // 8. Daily losses & Investment from challenges
   const getDailyLosses = (c: Challenge): number => {
-    const dailyPhases = [
-      c.phase2_day1,
-      c.phase3_day2,
-      c.phase4_funded_day1,
-      c.phase5_funded_day2,
-      c.phase6_funded_day3,
-      c.phase7_funded_day4,
-      c.phase8_funded_day5,
-    ];
-
-    return dailyPhases.reduce<number>((sum: number, phaseVal) => {
-      if (typeof phaseVal === 'number' && phaseVal < 0) {
-        return sum + Math.abs(phaseVal);
-      }
-      return sum;
-    }, 0);
+    return getChallengeDailyLosses(c);
   };
 
   const totalPurchaseCost = useMemo(() => {

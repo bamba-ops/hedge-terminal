@@ -16,6 +16,7 @@ import {
   ReferenceLine,
 } from 'recharts';
 import { Challenge } from '@/lib/db';
+import { getChallengeTotal } from '@/lib/challengePhases';
 import { ArrowUpRight, ArrowDownRight, BarChart3, LineChart, ShieldCheck } from 'lucide-react';
 import { useIsMounted } from '@/lib/useMounted';
 
@@ -35,16 +36,7 @@ export default function AnalyticsCharts({ challenges }: AnalyticsChartsProps) {
     return [...challenges]
       .sort((a, b) => new Date(a.purchase_date).getTime() - new Date(b.purchase_date).getTime())
       .map((c) => {
-        const total =
-          (c.cost || 0) +
-          (c.phase2_day1 || 0) +
-          (c.phase3_day2 || 0) +
-          (c.phase4_funded_day1 || 0) +
-          (c.phase5_funded_day2 || 0) +
-          (c.phase6_funded_day3 || 0) +
-          (c.phase7_funded_day4 || 0) +
-          (c.phase8_funded_day5 || 0) +
-          (c.phase9_payout || 0);
+        const total = getChallengeTotal(c);
 
         return {
           id: c.id,

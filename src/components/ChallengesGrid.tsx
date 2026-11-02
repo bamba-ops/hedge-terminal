@@ -2,6 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import { Challenge } from '@/lib/db';
+import {
+  FUNDED_PHASE_FIELDS,
+  FundedPhaseKey,
+  getChallengeTotal,
+  getEvaluationTotal,
+  getFundedTotal,
+} from '@/lib/challengePhases';
 import { Edit3, Trash2, Search, ArrowUpDown, Filter, Plus, ShieldAlert } from 'lucide-react';
 
 interface ChallengesGridProps {
@@ -27,34 +34,6 @@ export default function ChallengesGrid({
   const [sortField, setSortField] = useState<SortField>('purchase_date');
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
   const [filterType, setFilterType] = useState<FilterType>('all');
-
-  const getChallengeTotal = (challenge: Challenge) => {
-    return (
-      (challenge.cost || 0) +
-      (challenge.phase2_day1 || 0) +
-      (challenge.phase3_day2 || 0) +
-      (challenge.phase4_funded_day1 || 0) +
-      (challenge.phase5_funded_day2 || 0) +
-      (challenge.phase6_funded_day3 || 0) +
-      (challenge.phase7_funded_day4 || 0) +
-      (challenge.phase8_funded_day5 || 0) +
-      (challenge.phase9_payout || 0)
-    );
-  };
-
-  const getEvaluationTotal = (challenge: Challenge) => {
-    return (challenge.phase2_day1 || 0) + (challenge.phase3_day2 || 0);
-  };
-
-  const getFundedTotal = (challenge: Challenge) => {
-    return (
-      (challenge.phase4_funded_day1 || 0) +
-      (challenge.phase5_funded_day2 || 0) +
-      (challenge.phase6_funded_day3 || 0) +
-      (challenge.phase7_funded_day4 || 0) +
-      (challenge.phase8_funded_day5 || 0)
-    );
-  };
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -97,21 +76,24 @@ export default function ChallengesGrid({
   }, [challenges, filterType, search, sortField, sortOrder]);
 
   const columnTotals = useMemo(() => {
+    const initialFunded = {} as Record<FundedPhaseKey, number>;
+    for (const field of FUNDED_PHASE_FIELDS) {
+      initialFunded[field.key] = 0;
+    }
+
     return processedChallenges.reduce(
       (acc, c) => {
         acc.cost += c.cost || 0;
         acc.p2 += c.phase2_day1 || 0;
         acc.p3 += c.phase3_day2 || 0;
-        acc.f1 += c.phase4_funded_day1 || 0;
-        acc.f2 += c.phase5_funded_day2 || 0;
-        acc.f3 += c.phase6_funded_day3 || 0;
-        acc.f4 += c.phase7_funded_day4 || 0;
-        acc.f5 += c.phase8_funded_day5 || 0;
+        for (const field of FUNDED_PHASE_FIELDS) {
+          acc.funded[field.key] += c[field.key] || 0;
+        }
         acc.payout += c.phase9_payout || 0;
         acc.total += getChallengeTotal(c);
         return acc;
       },
-      { cost: 0, p2: 0, p3: 0, f1: 0, f2: 0, f3: 0, f4: 0, f5: 0, payout: 0, total: 0 }
+      { cost: 0, p2: 0, p3: 0, funded: initialFunded, payout: 0, total: 0 }
     );
   }, [processedChallenges]);
 
@@ -322,8 +304,8 @@ export default function ChallengesGrid({
                     <th colSpan={2} className="px-3 py-2 text-center border-l border-slate-200/40 dark:border-white/[0.04]">
                       EVALUATION (PH.2 - PH.3)
                     </th>
-                    <th colSpan={5} className="px-3 py-2 text-center border-l border-slate-200/40 dark:border-white/[0.04]">
-                      FUNDED RUN (D1 - D5)
+                    <th colSpan={FUNDED_PHASE_FIELDS.length} className="px-3 py-2 text-center border-l border-slate-200/40 dark:border-white/[0.04]">
+                      FUNDED RUN (D1 - D15)
                     </th>
                     <th className="px-3 py-2 text-center border-l border-slate-200/40 dark:border-white/[0.04]">
                       SETTLEMENT
@@ -356,11 +338,11 @@ export default function ChallengesGrid({
                     </th>
                     <th className="w-[85px] px-2 py-3 text-right">Ph.2 J1</th>
                     <th className="w-[85px] px-2 py-3 text-right">Ph.3 J2</th>
-                    <th className="w-[75px] px-2 py-3 text-right">F1</th>
-                    <th className="w-[75px] px-2 py-3 text-right">F2</th>
-                    <th className="w-[75px] px-2 py-3 text-right">F3</th>
-                    <th className="w-[75px] px-2 py-3 text-right">F4</th>
-                    <th className="w-[75px] px-2 py-3 text-right">F5</th>
+                    {FUNDED_PHASE_FIELDS.map((field) => (
+                      <th key={field.key} className="w-[75px] px-2 py-3 text-right">
+                        {field.shortLabel}
+                      </th>
+                    ))}
                     <th className="w-[95px] px-3 py-3 text-right">Payout</th>
                     <th className="w-[125px] px-3 py-3 text-right">
                       <button
@@ -407,22 +389,15 @@ export default function ChallengesGrid({
                           {formatCellVal(challenge.phase3_day2)}
                         </td>
 
-                        {/* Funded Phases F1 à F5 */}
-                        <td className={`whitespace-nowrap px-2 py-3 text-right ${getPnLColor(challenge.phase4_funded_day1)}`}>
-                          {formatCellVal(challenge.phase4_funded_day1)}
-                        </td>
-                        <td className={`whitespace-nowrap px-2 py-3 text-right ${getPnLColor(challenge.phase5_funded_day2)}`}>
-                          {formatCellVal(challenge.phase5_funded_day2)}
-                        </td>
-                        <td className={`whitespace-nowrap px-2 py-3 text-right ${getPnLColor(challenge.phase6_funded_day3)}`}>
-                          {formatCellVal(challenge.phase6_funded_day3)}
-                        </td>
-                        <td className={`whitespace-nowrap px-2 py-3 text-right ${getPnLColor(challenge.phase7_funded_day4)}`}>
-                          {formatCellVal(challenge.phase7_funded_day4)}
-                        </td>
-                        <td className={`whitespace-nowrap px-2 py-3 text-right ${getPnLColor(challenge.phase8_funded_day5)}`}>
-                          {formatCellVal(challenge.phase8_funded_day5)}
-                        </td>
+                        {/* Funded Phases F1 à F15 */}
+                        {FUNDED_PHASE_FIELDS.map((field) => (
+                          <td
+                            key={field.key}
+                            className={`whitespace-nowrap px-2 py-3 text-right ${getPnLColor(challenge[field.key] ?? null)}`}
+                          >
+                            {formatCellVal(challenge[field.key] ?? null)}
+                          </td>
+                        ))}
 
                         {/* Phase 9 Payout */}
                         <td className={`whitespace-nowrap px-3 py-3 text-right font-semibold ${getPnLColor(challenge.phase9_payout)}`}>
@@ -487,21 +462,14 @@ export default function ChallengesGrid({
                     <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.p3)}`}>
                       {formatCellVal(columnTotals.p3)}
                     </td>
-                    <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.f1)}`}>
-                      {formatCellVal(columnTotals.f1)}
-                    </td>
-                    <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.f2)}`}>
-                      {formatCellVal(columnTotals.f2)}
-                    </td>
-                    <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.f3)}`}>
-                      {formatCellVal(columnTotals.f3)}
-                    </td>
-                    <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.f4)}`}>
-                      {formatCellVal(columnTotals.f4)}
-                    </td>
-                    <td className={`px-2 py-3 text-right ${getPnLColor(columnTotals.f5)}`}>
-                      {formatCellVal(columnTotals.f5)}
-                    </td>
+                    {FUNDED_PHASE_FIELDS.map((field) => (
+                      <td
+                        key={field.key}
+                        className={`px-2 py-3 text-right ${getPnLColor(columnTotals.funded[field.key])}`}
+                      >
+                        {formatCellVal(columnTotals.funded[field.key])}
+                      </td>
+                    ))}
                     <td className={`px-3 py-3 text-right ${getPnLColor(columnTotals.payout)}`}>
                       {formatCellVal(columnTotals.payout)}
                     </td>

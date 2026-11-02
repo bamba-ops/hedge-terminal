@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { Challenge } from '@/lib/db';
+import { FUNDED_PHASE_FIELDS, FundedPhaseKey } from '@/lib/challengePhases';
 import { X, Save, AlertCircle } from 'lucide-react';
 
 interface ChallengeModalProps {
@@ -24,11 +25,14 @@ export default function ChallengeModal({
   const [cost, setCost] = useState(() => (challenge?.cost ? String(Math.abs(challenge.cost)) : ''));
   const [phase2, setPhase2] = useState(() => (challenge?.phase2_day1 !== null && challenge?.phase2_day1 !== undefined ? String(challenge.phase2_day1) : ''));
   const [phase3, setPhase3] = useState(() => (challenge?.phase3_day2 !== null && challenge?.phase3_day2 !== undefined ? String(challenge.phase3_day2) : ''));
-  const [phase4, setPhase4] = useState(() => (challenge?.phase4_funded_day1 !== null && challenge?.phase4_funded_day1 !== undefined ? String(challenge.phase4_funded_day1) : ''));
-  const [phase5, setPhase5] = useState(() => (challenge?.phase5_funded_day2 !== null && challenge?.phase5_funded_day2 !== undefined ? String(challenge.phase5_funded_day2) : ''));
-  const [phase6, setPhase6] = useState(() => (challenge?.phase6_funded_day3 !== null && challenge?.phase6_funded_day3 !== undefined ? String(challenge.phase6_funded_day3) : ''));
-  const [phase7, setPhase7] = useState(() => (challenge?.phase7_funded_day4 !== null && challenge?.phase7_funded_day4 !== undefined ? String(challenge.phase7_funded_day4) : ''));
-  const [phase8, setPhase8] = useState(() => (challenge?.phase8_funded_day5 !== null && challenge?.phase8_funded_day5 !== undefined ? String(challenge.phase8_funded_day5) : ''));
+  const [fundedPhases, setFundedPhases] = useState<Record<FundedPhaseKey, string>>(() => {
+    const initial = {} as Record<FundedPhaseKey, string>;
+    for (const field of FUNDED_PHASE_FIELDS) {
+      const val = challenge?.[field.key];
+      initial[field.key] = val !== null && val !== undefined ? String(val) : '';
+    }
+    return initial;
+  });
   const [phase9, setPhase9] = useState(() => (challenge?.phase9_payout !== null && challenge?.phase9_payout !== undefined ? String(challenge.phase9_payout) : ''));
   const [closedDate, setClosedDate] = useState(() => challenge?.closed_date || '');
   const [notes, setNotes] = useState(() => challenge?.notes || '');
@@ -36,18 +40,18 @@ export default function ChallengeModal({
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const handleFundedChange = (key: FundedPhaseKey, val: string) => {
+    setFundedPhases((prev) => ({ ...prev, [key]: val }));
+  };
+
   const previewTotal = useMemo(() => {
     const costNum = cost.trim() !== '' ? -Math.abs(Number(cost) || 0) : 0;
     const p2 = Number(phase2) || 0;
     const p3 = Number(phase3) || 0;
-    const p4 = Number(phase4) || 0;
-    const p5 = Number(phase5) || 0;
-    const p6 = Number(phase6) || 0;
-    const p7 = Number(phase7) || 0;
-    const p8 = Number(phase8) || 0;
+    const fundedSum = FUNDED_PHASE_FIELDS.reduce((sum, field) => sum + (Number(fundedPhases[field.key]) || 0), 0);
     const p9 = Number(phase9) || 0;
-    return costNum + p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9;
-  }, [cost, phase2, phase3, phase4, phase5, phase6, phase7, phase8, phase9]);
+    return costNum + p2 + p3 + fundedSum + p9;
+  }, [cost, phase2, phase3, fundedPhases, phase9]);
 
   if (!isOpen) return null;
 
@@ -99,11 +103,21 @@ export default function ChallengeModal({
         cost: cost.trim() !== '' ? -Math.abs(costNum) : 0,
         phase2_day1: toNumOrNull(phase2),
         phase3_day2: toNumOrNull(phase3),
-        phase4_funded_day1: toNumOrNull(phase4),
-        phase5_funded_day2: toNumOrNull(phase5),
-        phase6_funded_day3: toNumOrNull(phase6),
-        phase7_funded_day4: toNumOrNull(phase7),
-        phase8_funded_day5: toNumOrNull(phase8),
+        phase4_funded_day1: toNumOrNull(fundedPhases.phase4_funded_day1),
+        phase5_funded_day2: toNumOrNull(fundedPhases.phase5_funded_day2),
+        phase6_funded_day3: toNumOrNull(fundedPhases.phase6_funded_day3),
+        phase7_funded_day4: toNumOrNull(fundedPhases.phase7_funded_day4),
+        phase8_funded_day5: toNumOrNull(fundedPhases.phase8_funded_day5),
+        funded_day6: toNumOrNull(fundedPhases.funded_day6),
+        funded_day7: toNumOrNull(fundedPhases.funded_day7),
+        funded_day8: toNumOrNull(fundedPhases.funded_day8),
+        funded_day9: toNumOrNull(fundedPhases.funded_day9),
+        funded_day10: toNumOrNull(fundedPhases.funded_day10),
+        funded_day11: toNumOrNull(fundedPhases.funded_day11),
+        funded_day12: toNumOrNull(fundedPhases.funded_day12),
+        funded_day13: toNumOrNull(fundedPhases.funded_day13),
+        funded_day14: toNumOrNull(fundedPhases.funded_day14),
+        funded_day15: toNumOrNull(fundedPhases.funded_day15),
         phase9_payout: toNumOrNull(phase9),
         closed_date: closedDate.trim() ? closedDate.trim() : null,
         notes: notes.trim() || null,
@@ -266,25 +280,19 @@ export default function ChallengeModal({
               {/* 3. Funded Phases & Payout */}
               <section className={sectionClass}>
                 <div className="mb-3 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  3. Phases Funded &amp; Payout
+                  3. Phases Funded (J1 à J15) &amp; Payout
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
-                  {[
-                    { label: 'Funded J1', value: phase4, onChange: setPhase4 },
-                    { label: 'Funded J2', value: phase5, onChange: setPhase5 },
-                    { label: 'Funded J3', value: phase6, onChange: setPhase6 },
-                    { label: 'Funded J4', value: phase7, onChange: setPhase7 },
-                    { label: 'Funded J5', value: phase8, onChange: setPhase8 },
-                  ].map((field) => (
-                    <div key={field.label}>
+                  {FUNDED_PHASE_FIELDS.map((field) => (
+                    <div key={field.key}>
                       <label className={labelClass}>{field.label}</label>
                       <input
                         type="number"
                         step="0.01"
                         placeholder="0.00"
-                        value={field.value}
-                        onChange={(e) => field.onChange(e.target.value)}
+                        value={fundedPhases[field.key]}
+                        onChange={(e) => handleFundedChange(field.key, e.target.value)}
                         className={inputClass}
                       />
                     </div>

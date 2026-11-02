@@ -22,6 +22,16 @@ export interface Challenge {
   phase6_funded_day3: number | null;
   phase7_funded_day4: number | null;
   phase8_funded_day5: number | null;
+  funded_day6?: number | null;
+  funded_day7?: number | null;
+  funded_day8?: number | null;
+  funded_day9?: number | null;
+  funded_day10?: number | null;
+  funded_day11?: number | null;
+  funded_day12?: number | null;
+  funded_day13?: number | null;
+  funded_day14?: number | null;
+  funded_day15?: number | null;
   phase9_payout: number | null;
   closed_date?: string | null; // YYYY-MM-DD Date de clôture / validation
   notes: string | null;
@@ -289,6 +299,85 @@ export async function deleteTrader(id: string): Promise<void> {
 // DATABASE API ACTIONS (CHALLENGES)
 // ----------------------------------------------------
 
+const EXTRA_FUNDED_DAY_KEYS = [
+  'funded_day6',
+  'funded_day7',
+  'funded_day8',
+  'funded_day9',
+  'funded_day10',
+  'funded_day11',
+  'funded_day12',
+  'funded_day13',
+  'funded_day14',
+  'funded_day15',
+] as const;
+
+type ExtraFundedDayKey = (typeof EXTRA_FUNDED_DAY_KEYS)[number];
+
+const EXTRA_PHASES_MARKER_PREFIX = '<!--EXTRA_PHASES:';
+const EXTRA_PHASES_MARKER_SUFFIX = '-->';
+
+function decodeChallengeRow(row: Challenge): Challenge {
+  const result: Challenge = { ...row };
+  let cleanNotes = row.notes;
+  let parsedExtra: Partial<Record<ExtraFundedDayKey, number | null>> = {};
+
+  if (typeof cleanNotes === 'string') {
+    const startIdx = cleanNotes.indexOf(EXTRA_PHASES_MARKER_PREFIX);
+    if (startIdx !== -1) {
+      const endIdx = cleanNotes.indexOf(EXTRA_PHASES_MARKER_SUFFIX, startIdx);
+      if (endIdx !== -1) {
+        const jsonStr = cleanNotes.slice(startIdx + EXTRA_PHASES_MARKER_PREFIX.length, endIdx);
+        try {
+          parsedExtra = JSON.parse(jsonStr);
+        } catch {
+          // ignore malformed marker
+        }
+        const before = cleanNotes.slice(0, startIdx).trimEnd();
+        const after = cleanNotes.slice(endIdx + EXTRA_PHASES_MARKER_SUFFIX.length).trimStart();
+        const combined = [before, after].filter(Boolean).join('\n');
+        cleanNotes = combined || null;
+      }
+    }
+  }
+
+  result.notes = cleanNotes;
+  for (const key of EXTRA_FUNDED_DAY_KEYS) {
+    if (result[key] === undefined || result[key] === null) {
+      result[key] = parsedExtra[key] ?? null;
+    }
+  }
+  return result;
+}
+
+function buildFallbackPayload<T extends Record<string, unknown>>(payload: T): Record<string, unknown> {
+  const stripped: Record<string, unknown> = { ...payload };
+  const extraMap: Partial<Record<ExtraFundedDayKey, number>> = {};
+
+  for (const key of EXTRA_FUNDED_DAY_KEYS) {
+    const val = stripped[key];
+    if (typeof val === 'number' && !Number.isNaN(val)) {
+      extraMap[key] = val;
+    }
+    delete stripped[key];
+  }
+
+  let baseNotes = typeof stripped.notes === 'string' ? stripped.notes : '';
+  const startIdx = baseNotes.indexOf(EXTRA_PHASES_MARKER_PREFIX);
+  if (startIdx !== -1) {
+    baseNotes = baseNotes.slice(0, startIdx).trimEnd();
+  }
+
+  if (Object.keys(extraMap).length > 0) {
+    const marker = `${EXTRA_PHASES_MARKER_PREFIX}${JSON.stringify(extraMap)}${EXTRA_PHASES_MARKER_SUFFIX}`;
+    stripped.notes = baseNotes ? `${baseNotes}\n${marker}` : marker;
+  } else {
+    stripped.notes = baseNotes || null;
+  }
+
+  return stripped;
+}
+
 export async function getChallenges(traderId?: string): Promise<Challenge[]> {
   if (isSupabaseEnabled && supabase) {
     let query = supabase.from('challenges').select('*');
@@ -299,13 +388,13 @@ export async function getChallenges(traderId?: string): Promise<Challenge[]> {
     if (error) {
       console.error('Supabase getChallenges error:', error.message);
     } else if (data) {
-      return data;
+      return (data as Challenge[]).map(decodeChallengeRow);
     }
   }
 
   // Local JSON fallback
   const db = initLocalDB();
-  let list = db.challenges;
+  let list = db.challenges.map(decodeChallengeRow);
   if (traderId) {
     list = list.filter((c) => c.trader_id === traderId);
   }
@@ -314,7 +403,7 @@ export async function getChallenges(traderId?: string): Promise<Challenge[]> {
 
 export async function createChallenge(challenge: Omit<Challenge, 'id'>): Promise<Challenge> {
   const newId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15);
-  const cleanChallenge = {
+  const cleanChallenge: Challenge = {
     ...challenge,
     id: newId,
     created_at: new Date().toISOString(),
@@ -327,11 +416,25 @@ export async function createChallenge(challenge: Omit<Challenge, 'id'>): Promise
       .insert([cleanChallenge])
       .select()
       .single();
+
     if (error) {
+      if (error.message.includes('funded_day') || error.code === 'PGRST204') {
+        const fallbackRow = buildFallbackPayload(cleanChallenge as unknown as Record<string, unknown>);
+        const retry = await supabase
+          .from('challenges')
+          .insert([fallbackRow])
+          .select()
+          .single();
+        if (retry.error) {
+          console.error('Supabase createChallenge fallback error:', retry.error.message);
+          throw new Error(retry.error.message);
+        }
+        return decodeChallengeRow(retry.data as Challenge);
+      }
       console.error('Supabase createChallenge error:', error.message);
       throw new Error(error.message);
     }
-    return data;
+    return decodeChallengeRow(data as Challenge);
   }
 
   // Local JSON fallback
@@ -343,17 +446,33 @@ export async function createChallenge(challenge: Omit<Challenge, 'id'>): Promise
 
 export async function updateChallenge(id: string, challenge: Partial<Omit<Challenge, 'id' | 'trader_id'>>): Promise<Challenge> {
   if (isSupabaseEnabled && supabase) {
+    const updatePayload = { ...challenge, updated_at: new Date().toISOString() };
     const { data, error } = await supabase
       .from('challenges')
-      .update({ ...challenge, updated_at: new Date().toISOString() })
+      .update(updatePayload)
       .eq('id', id)
       .select()
       .single();
+
     if (error) {
+      if (error.message.includes('funded_day') || error.code === 'PGRST204') {
+        const fallbackPayload = buildFallbackPayload(updatePayload as unknown as Record<string, unknown>);
+        const retry = await supabase
+          .from('challenges')
+          .update(fallbackPayload)
+          .eq('id', id)
+          .select()
+          .single();
+        if (retry.error) {
+          console.error('Supabase updateChallenge fallback error:', retry.error.message);
+          throw new Error(retry.error.message);
+        }
+        return decodeChallengeRow(retry.data as Challenge);
+      }
       console.error('Supabase updateChallenge error:', error.message);
       throw new Error(error.message);
     }
-    return data;
+    return decodeChallengeRow(data as Challenge);
   }
 
   // Local JSON fallback

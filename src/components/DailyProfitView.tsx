@@ -4,6 +4,7 @@ import { useMemo, useState, Fragment } from 'react';
 import { useTheme } from 'next-themes';
 import { useIsMounted } from '@/lib/useMounted';
 import { Challenge, Payout, Trader } from '@/lib/db';
+import { getChallengeTotal, hasPositiveChallengePhase } from '@/lib/challengePhases';
 import {
   ResponsiveContainer,
   BarChart,
@@ -106,21 +107,6 @@ export default function DailyProfitView({
     return map;
   }, [traders]);
 
-  // Helper: calculate total PnL for a single challenge
-  const getChallengeTotal = (c: Challenge) => {
-    return (
-      (c.cost || 0) +
-      (c.phase2_day1 || 0) +
-      (c.phase3_day2 || 0) +
-      (c.phase4_funded_day1 || 0) +
-      (c.phase5_funded_day2 || 0) +
-      (c.phase6_funded_day3 || 0) +
-      (c.phase7_funded_day4 || 0) +
-      (c.phase8_funded_day5 || 0) +
-      (c.phase9_payout || 0)
-    );
-  };
-
   // Group by date including Monday-Friday weekdays
   const { allRecords, activeOnlyRecords, weekdayCount } = useMemo(() => {
     const map = new Map<
@@ -175,18 +161,7 @@ export default function DailyProfitView({
       if (total > 0) {
         entry.positiveProfit += total;
       } else if (total < 0) {
-        const hasPositivePhase = [
-          c.phase2_day1,
-          c.phase3_day2,
-          c.phase4_funded_day1,
-          c.phase5_funded_day2,
-          c.phase6_funded_day3,
-          c.phase7_funded_day4,
-          c.phase8_funded_day5,
-          c.phase9_payout,
-        ].some((val) => val !== null && val > 0);
-
-        if (hasPositivePhase) {
+        if (hasPositiveChallengePhase(c)) {
           entry.specialLoss += total; // negative value
         }
       }

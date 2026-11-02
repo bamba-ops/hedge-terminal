@@ -27,6 +27,16 @@ CREATE TABLE IF NOT EXISTS public.challenges (
     phase6_funded_day3 NUMERIC, -- Gain/Perte Funded Jour 3
     phase7_funded_day4 NUMERIC, -- Gain/Perte Funded Jour 4
     phase8_funded_day5 NUMERIC, -- Gain/Perte Funded Jour 5
+    funded_day6 NUMERIC,        -- Gain/Perte Funded Jour 6
+    funded_day7 NUMERIC,        -- Gain/Perte Funded Jour 7
+    funded_day8 NUMERIC,        -- Gain/Perte Funded Jour 8
+    funded_day9 NUMERIC,        -- Gain/Perte Funded Jour 9
+    funded_day10 NUMERIC,       -- Gain/Perte Funded Jour 10
+    funded_day11 NUMERIC,       -- Gain/Perte Funded Jour 11
+    funded_day12 NUMERIC,       -- Gain/Perte Funded Jour 12
+    funded_day13 NUMERIC,       -- Gain/Perte Funded Jour 13
+    funded_day14 NUMERIC,       -- Gain/Perte Funded Jour 14
+    funded_day15 NUMERIC,       -- Gain/Perte Funded Jour 15
     phase9_payout NUMERIC,      -- First Payout Funded
     closed_date DATE,           -- Date de clôture / validation du challenge (bénéfice)
     notes TEXT,                 -- Colonne 1 / comments
