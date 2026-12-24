@@ -17,6 +17,7 @@ import { computeOverviewMetrics, getTraderShareRate } from '@/lib/overviewMetric
 import { AppNavbar, type DatePreset } from './AppNavbar';
 import { EconomicCalendarStrip } from './EconomicCalendarStrip';
 import { EquityCurveCard } from './EquityCurveCard';
+import { LatestChallengeActivityCard } from './LatestChallengeActivityCard';
 import { MonthlyPnLHeatmap } from './MonthlyPnLHeatmap';
 
 interface OverviewClientProps {
@@ -306,6 +307,13 @@ export function OverviewClient({
           </div>
         </section>
 
+        {/* 3.5. Latest Challenge Activity per Trader */}
+        <LatestChallengeActivityCard
+          traders={traders}
+          challenges={challenges}
+          selectedTraderId={selectedTraderId}
+        />
+
         {/* 4. Analytics Row: Running Equity Curve + Trader Breakdown */}
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className={isAdmin ? 'lg:col-span-8' : 'lg:col-span-12'}>
@@ -314,74 +322,72 @@ export function OverviewClient({
 
           {/* Trader Breakdown (Admin only — ranked by Total Profit ONLY, no Win Rate, no fake sizes) */}
           {isAdmin && (
-            <div className="bento-card flex flex-col justify-between p-6 lg:col-span-4">
-              <div>
-                <div className="mb-5 flex items-baseline justify-between">
-                  <div>
-                    <h2 className="text-[18px] font-semibold tracking-[-0.03em] text-[var(--ink-primary)]">
-                      Trader Breakdown
-                    </h2>
-                    <p className="mt-1 text-[13px] text-[var(--ink-soft)]">
-                      Ranked by total net profit.
-                    </p>
-                  </div>
-                  <span className="font-mono text-[11px] text-[var(--ink-soft)]">
-                    {metrics.traderBreakdown.length} trader{metrics.traderBreakdown.length === 1 ? '' : 's'}
-                  </span>
+            <div className="bento-card flex flex-col p-6 lg:col-span-4">
+              <div className="mb-5 flex items-baseline justify-between">
+                <div>
+                  <h2 className="text-[18px] font-semibold tracking-[-0.03em] text-[var(--ink-primary)]">
+                    Trader Breakdown
+                  </h2>
+                  <p className="mt-1 text-[13px] text-[var(--ink-soft)]">
+                    Ranked by total net profit.
+                  </p>
                 </div>
-
-                {metrics.traderBreakdown.length === 0 ? (
-                  <div className="inset-tile p-6 text-center text-[13px] text-[var(--ink-soft)]">
-                    No trader performance recorded yet.
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {metrics.traderBreakdown.map((item, index) => {
-                      const isSelected = selectedTraderId === item.traderId;
-                      return (
-                        <button
-                          key={item.traderId}
-                          type="button"
-                          onClick={() =>
-                            handleSelectTrader(isSelected ? 'all' : item.traderId)
-                          }
-                          className={`inset-tile flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'border-[var(--border-strong)] bg-[var(--bg-surface-raised)]'
-                              : 'hover:border-[var(--border-strong)]'
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span className="font-mono text-[11px] font-semibold text-[var(--ink-soft)] w-5">
-                              {String(index + 1).padStart(2, '0')}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-[14px] font-medium text-[var(--ink-primary)]">
-                                {item.name}
-                              </p>
-                              <p className="text-[11px] text-[var(--ink-soft)]">
-                                {item.challengeCount} account{item.challengeCount === 1 ? '' : 's'}
-                              </p>
-                            </div>
-                          </div>
-
-                          <span
-                            className="shrink-0 font-mono text-[14px] font-semibold tabular-nums"
-                            style={{
-                              color:
-                                item.totalProfit >= 0
-                                  ? 'var(--pastel-mint)'
-                                  : 'var(--loss-ink)',
-                            }}
-                          >
-                            {formatCurrency(item.totalProfit, true)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                <span className="font-mono text-[11px] text-[var(--ink-soft)]">
+                  {metrics.traderBreakdown.length} trader{metrics.traderBreakdown.length === 1 ? '' : 's'}
+                </span>
               </div>
+
+              {metrics.traderBreakdown.length === 0 ? (
+                <div className="inset-tile flex h-64 items-center justify-center p-6 text-center text-[13px] text-[var(--ink-soft)] sm:h-72">
+                  No trader performance recorded yet.
+                </div>
+              ) : (
+                <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                  {metrics.traderBreakdown.map((item, index) => {
+                    const isSelected = selectedTraderId === item.traderId;
+                    return (
+                      <button
+                        key={item.traderId}
+                        type="button"
+                        onClick={() =>
+                          handleSelectTrader(isSelected ? 'all' : item.traderId)
+                        }
+                        className={`inset-tile flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'border-[var(--border-strong)] bg-[var(--bg-surface-raised)]'
+                            : 'hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="w-5 font-mono text-[11px] font-semibold text-[var(--ink-soft)]">
+                            {String(index + 1).padStart(2, '0')}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-[14px] font-medium text-[var(--ink-primary)]">
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-[var(--ink-soft)]">
+                              {item.challengeCount} account{item.challengeCount === 1 ? '' : 's'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className="shrink-0 font-mono text-[14px] font-semibold tabular-nums"
+                          style={{
+                            color:
+                              item.totalProfit >= 0
+                                ? 'var(--pastel-mint)'
+                                : 'var(--loss-ink)',
+                          }}
+                        >
+                          {formatCurrency(item.totalProfit, true)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </section>

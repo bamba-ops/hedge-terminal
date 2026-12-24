@@ -50,7 +50,7 @@ export function EquityCurveCard({ data, netPnL }: EquityCurveCardProps) {
   const strokeColor = netPnL >= 0 ? '#61c985' : '#f27482';
 
   return (
-    <section className="bento-card flex flex-col justify-between p-6">
+    <section className="bento-card flex h-full flex-col justify-between p-6">
       <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 className="text-[18px] font-semibold tracking-[-0.03em] text-[var(--ink-primary)]">
@@ -76,7 +76,7 @@ export function EquityCurveCard({ data, netPnL }: EquityCurveCardProps) {
       ) : (
         <div className="h-64 w-full sm:h-72">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+            <AreaChart data={data} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
               <defs>
                 <linearGradient id="equityFillV2" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor={strokeColor} stopOpacity={0.28} />
