@@ -89,7 +89,49 @@ export function OverviewClient({
 
   const userShareRate = getTraderShareRate(activeTraderName);
   const userShareAmount = metrics.adjustedProfits * userShareRate;
-  const userSharePct = Math.round(userShareRate * 100);
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen pb-24 lg:pb-12">
+        <AppNavbar
+          profile={profile}
+          traders={traders}
+          selectedTraderId={selectedTraderId}
+          onSelectTrader={handleSelectTrader}
+          datePreset={datePreset}
+          onChangeDatePreset={handleChangeDatePreset}
+          isNavigating={isPending}
+        />
+
+        <main
+          className={`mx-auto flex max-w-[1440px] flex-col items-center justify-center px-4 py-12 transition-opacity duration-150 sm:px-6 lg:px-8 lg:py-20 ${
+            isPending ? 'opacity-65' : 'opacity-100'
+          }`}
+        >
+          <section className="pastel-grid-mint w-full max-w-[540px] rounded-[28px] p-8 sm:p-10">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#141414]/75">
+                {activeTraderName}
+              </span>
+              <Activity className="h-4 w-4 text-[#141414]/70" />
+            </div>
+
+            <div className="mt-8">
+              <p className="text-[13px] font-medium text-[#141414]/70">
+                Your Share
+              </p>
+              <h1 className="mt-2 font-mono text-[44px] font-semibold leading-[1.02] tracking-[-0.04em] tabular-nums text-[#141414] sm:text-[56px]">
+                {formatCurrency(userShareAmount, true)}
+              </h1>
+              <p className="mt-4 text-[14px] text-[#141414]/75">
+                Available balance to receive.
+              </p>
+            </div>
+          </section>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen pb-24 lg:pb-12">
@@ -158,23 +200,21 @@ export function OverviewClient({
             </div>
           </div>
 
-          {/* Signature Pastel Mint Grid Card: Adjusted Profit (Admin) / Your Share (User) */}
+          {/* Signature Pastel Mint Grid Card: Adjusted Profit (Admin) */}
           <div className="pastel-grid-mint flex flex-col justify-between rounded-[28px] p-6 sm:p-7 lg:col-span-4">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#141414]/75">
-                {isAdmin ? 'Adjusted Profit' : `Your Share (${userSharePct}%)`}
+                Adjusted Profit
               </span>
               <Activity className="h-4 w-4 text-[#141414]/70" />
             </div>
 
             <div className="mt-4">
               <div className="font-mono text-[32px] font-semibold leading-[1.06] tracking-[-0.04em] tabular-nums text-[#141414] sm:text-[36px]">
-                {formatCurrency(isAdmin ? metrics.adjustedProfits : userShareAmount, true)}
+                {formatCurrency(metrics.adjustedProfits, true)}
               </div>
               <p className="mt-2 text-[13px] text-[#141414]/75">
-                {isAdmin
-                  ? 'After partial-gain losses & personal payouts.'
-                  : `Your ${userSharePct}% profit share to receive.`}
+                After partial-gain losses &amp; personal payouts.
               </p>
             </div>
           </div>
