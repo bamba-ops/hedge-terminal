@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { X, Save, AlertCircle } from 'lucide-react';
 import type { Challenge, Trader } from '@/lib/db';
+import { PROP_FIRMS, type PropFirm } from '@/lib/propFirms';
 import { FUNDED_PHASE_FIELDS, type FundedPhaseKey } from '@/lib/challengePhases';
 
 interface ChallengeModalProps {
@@ -27,6 +28,7 @@ export function ChallengeModal({
     (defaultTraderId !== 'all' ? defaultTraderId : traders[0]?.id || '');
 
   const [traderId, setTraderId] = useState(initialTraderId);
+  const [propFirm, setPropFirm] = useState<string>(challenge?.prop_firm || '');
   const [accountName, setAccountName] = useState(challenge?.account_name || '');
   const [purchaseDate, setPurchaseDate] = useState(
     challenge?.purchase_date || new Date().toISOString().slice(0, 10)
@@ -108,6 +110,7 @@ export function ChallengeModal({
       await onSave({
         trader_id: traderId,
         account_name: accountName.trim(),
+        prop_firm: (propFirm || null) as PropFirm | null,
         purchase_date: purchaseDate,
         cost: cost.trim() !== '' ? -Math.abs(costNum) : 0,
         phase2_day1: toNumOrNull(phase2),
@@ -187,7 +190,7 @@ export function ChallengeModal({
               <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-soft)]">
                 1. Account Details
               </h3>
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                   <label className={labelClass}>Trader</label>
                   <select
@@ -199,6 +202,22 @@ export function ChallengeModal({
                     {traders.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className={labelClass}>Prop Firm</label>
+                  <select
+                    value={propFirm}
+                    onChange={(e) => setPropFirm(e.target.value)}
+                    className={`${inputClass} font-sans`}
+                  >
+                    <option value="">Select prop firm...</option>
+                    {PROP_FIRMS.map((firm) => (
+                      <option key={firm} value={firm}>
+                        {firm}
                       </option>
                     ))}
                   </select>

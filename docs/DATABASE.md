@@ -26,6 +26,7 @@ Stores individual prop firm accounts from purchase through evaluation, 15 funded
 | `id` | `uuid` (PK) | Default `gen_random_uuid()` |
 | `trader_id` | `uuid` (FK -> `traders.id` ON DELETE CASCADE) | Owner trader profile |
 | `account_name` | `text` (NOT NULL) | Account identifier (e.g., `LFE050-TEST001`) |
+| `prop_firm` | `text` (nullable, CHECK) | One of: `Lucid`, `Tradeify`, `MyFundedFuture`, `Alpha Future`, `Funded Future Family` |
 | `purchase_date` | `date` (NOT NULL) | `YYYY-MM-DD` |
 | `cost` | `numeric` (NOT NULL) | Stored as negative value (e.g., `-84.00`) |
 | `phase2_day1` | `numeric` (nullable) | Evaluation Day 1 PnL |
@@ -66,3 +67,5 @@ Links each private `auth.users` account to a username, role, and optional `trade
 ## Migrations
 - Canonical schema: [`supabase/schema.sql`](../supabase/schema.sql)
 - Applied migration for F6–F15: [`supabase/migrations/20261101200000_add_funded_days_6_to_15.sql`](../supabase/migrations/20261101200000_add_funded_days_6_to_15.sql)
+- Applied migration for Auth `profiles` + RLS: [`supabase/migrations/20261223113000_add_auth_profiles_and_rls.sql`](../supabase/migrations/20261223113000_add_auth_profiles_and_rls.sql)
+- Applied migration for `prop_firm`: [`supabase/migrations/20261224010000_add_prop_firm_to_challenges.sql`](../supabase/migrations/20261224010000_add_prop_firm_to_challenges.sql)

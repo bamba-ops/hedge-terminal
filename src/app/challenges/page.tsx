@@ -8,7 +8,7 @@ import {
   type ChallengeStatusFilter,
   type SortOrder,
 } from '@/components/ChallengesClient';
-import type { Challenge, Trader } from '@/lib/db';
+import { PROP_FIRMS, type Challenge, type PropFirm, type Trader } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +16,7 @@ interface ChallengesPageProps {
   searchParams: Promise<{
     trader?: string;
     range?: string;
+    firm?: string;
     q?: string;
     status?: string;
     sort?: string;
@@ -25,6 +26,7 @@ interface ChallengesPageProps {
 
 const VALID_STATUS = new Set<ChallengeStatusFilter>(['all', 'profitable', 'losing', 'active']);
 const VALID_SORT = new Set<ChallengeSortField>(['purchase_date', 'account_name', 'cost', 'total']);
+const VALID_FIRMS = new Set<string>(PROP_FIRMS);
 
 export default async function ChallengesPage({ searchParams }: ChallengesPageProps) {
   const [profile, params] = await Promise.all([requireAuth(), searchParams]);
@@ -32,6 +34,8 @@ export default async function ChallengesPage({ searchParams }: ChallengesPagePro
   const isAdmin = profile.role === 'admin';
 
   const activeRange = parseDatePreset(params.range);
+  const activeFirm: string =
+    params.firm && VALID_FIRMS.has(params.firm) ? (params.firm as PropFirm) : 'all';
   const searchQuery = (params.q || '').trim();
   const statusFilter: ChallengeStatusFilter = VALID_STATUS.has(params.status as ChallengeStatusFilter)
     ? (params.status as ChallengeStatusFilter)
@@ -59,6 +63,9 @@ export default async function ChallengesPage({ searchParams }: ChallengesPagePro
 
   if (activeTraderId !== 'all') {
     query = query.eq('trader_id', activeTraderId);
+  }
+  if (activeFirm !== 'all') {
+    query = query.eq('prop_firm', activeFirm);
   }
   if (searchQuery) {
     query = query.ilike('account_name', `%${searchQuery}%`);
@@ -121,6 +128,7 @@ export default async function ChallengesPage({ searchParams }: ChallengesPagePro
       challenges={challenges}
       selectedTraderId={activeTraderId}
       datePreset={activeRange}
+      firmFilter={activeFirm}
       searchQuery={searchQuery}
       statusFilter={statusFilter}
       sortField={sortField}

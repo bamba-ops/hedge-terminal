@@ -18,6 +18,16 @@ CREATE TABLE IF NOT EXISTS public.challenges (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     trader_id UUID NOT NULL REFERENCES public.traders(id) ON DELETE CASCADE,
     account_name TEXT NOT NULL,
+    prop_firm TEXT CHECK (
+        prop_firm IS NULL
+        OR prop_firm IN (
+            'Lucid',
+            'Tradeify',
+            'MyFundedFuture',
+            'Alpha Future',
+            'Funded Future Family'
+        )
+    ),
     purchase_date DATE NOT NULL,
     cost NUMERIC NOT NULL, -- Montant Déboursé ($), negative in Excel, e.g., -84.00
     phase2_day1 NUMERIC,  -- Gain/Perte Challenge Jour 1

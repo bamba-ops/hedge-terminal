@@ -1,6 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 import fs from 'node:fs';
 import path from 'node:path';
+import { PROP_FIRMS, type PropFirm } from '@/lib/propFirms';
+
+export { PROP_FIRMS, type PropFirm };
 
 // Interfaces for our data model
 export interface Trader {
@@ -13,6 +16,7 @@ export interface Challenge {
   id: string;
   trader_id: string;
   account_name: string;
+  prop_firm?: PropFirm | null;
   purchase_date: string; // YYYY-MM-DD
   cost: number; // Price paid, e.g., -84.0
   phase2_day1: number | null;

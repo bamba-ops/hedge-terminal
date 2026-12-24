@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Challenge, Trader } from '@/lib/db';
+import { PROP_FIRMS } from '@/lib/propFirms';
 import type { UserProfile } from '@/lib/auth';
 import {
   FUNDED_PHASE_FIELDS,
@@ -36,6 +37,7 @@ interface ChallengesClientProps {
   challenges: Challenge[];
   selectedTraderId: string;
   datePreset: DatePreset;
+  firmFilter: string;
   searchQuery: string;
   statusFilter: ChallengeStatusFilter;
   sortField: ChallengeSortField;
@@ -75,6 +77,7 @@ export function ChallengesClient({
   challenges,
   selectedTraderId,
   datePreset,
+  firmFilter,
   searchQuery,
   statusFilter,
   sortField,
@@ -97,6 +100,7 @@ export function ChallengesClient({
   const pushUrl = (overrides: {
     trader?: string;
     range?: DatePreset;
+    firm?: string;
     q?: string;
     status?: ChallengeStatusFilter;
     sort?: ChallengeSortField;
@@ -104,6 +108,7 @@ export function ChallengesClient({
   }) => {
     const nextTrader = overrides.trader ?? selectedTraderId;
     const nextRange = overrides.range ?? datePreset;
+    const nextFirm = overrides.firm ?? firmFilter;
     const nextQ = overrides.q !== undefined ? overrides.q : searchQuery;
     const nextStatus = overrides.status ?? statusFilter;
     const nextSort = overrides.sort ?? sortField;
@@ -112,6 +117,7 @@ export function ChallengesClient({
     const sp = new URLSearchParams();
     if (isAdmin && nextTrader && nextTrader !== 'all') sp.set('trader', nextTrader);
     if (nextRange && nextRange !== 'all') sp.set('range', nextRange);
+    if (nextFirm && nextFirm !== 'all') sp.set('firm', nextFirm);
     if (nextQ.trim()) sp.set('q', nextQ.trim());
     if (nextStatus !== 'all') sp.set('status', nextStatus);
     if (nextSort !== 'purchase_date') sp.set('sort', nextSort);
@@ -247,37 +253,53 @@ export function ChallengesClient({
 
         {/* Main Bento Card */}
         <section className="bento-card p-5 sm:p-6">
-          {/* Toolbar: Search (URL ?q=) + Status (URL ?status=) */}
-          <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                pushUrl({ q: localSearch });
-              }}
-              className="relative w-full md:max-w-xs"
-            >
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-soft)]" />
-              <input
-                type="text"
-                value={localSearch}
-                onChange={(e) => setLocalSearch(e.target.value)}
-                placeholder="Search account name..."
-                className="h-10 w-full rounded-[14px] border border-[var(--border-line)] bg-[var(--bg-inset)] pl-10 pr-9 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-soft)] outline-none focus:border-[var(--border-strong)]"
-              />
-              {localSearch && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLocalSearch('');
-                    pushUrl({ q: '' });
-                  }}
-                  aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-soft)] hover:text-[var(--ink-primary)] cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </form>
+          {/* Toolbar: Search (URL ?q=) + Prop Firm (URL ?firm=) + Status (URL ?status=) */}
+          <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  pushUrl({ q: localSearch });
+                }}
+                className="relative w-full sm:w-64"
+              >
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-soft)]" />
+                <input
+                  type="text"
+                  value={localSearch}
+                  onChange={(e) => setLocalSearch(e.target.value)}
+                  placeholder="Search account name..."
+                  className="h-10 w-full rounded-[14px] border border-[var(--border-line)] bg-[var(--bg-inset)] pl-10 pr-9 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-soft)] outline-none focus:border-[var(--border-strong)]"
+                />
+                {localSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocalSearch('');
+                      pushUrl({ q: '' });
+                    }}
+                    aria-label="Clear search"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-soft)] hover:text-[var(--ink-primary)] cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </form>
+
+              <select
+                aria-label="Filter by prop firm"
+                value={firmFilter}
+                onChange={(e) => pushUrl({ firm: e.target.value })}
+                className="h-10 rounded-[14px] border border-[var(--border-line)] bg-[var(--bg-inset)] px-3.5 text-[13px] font-medium text-[var(--ink-primary)] outline-none focus:border-[var(--border-strong)] cursor-pointer"
+              >
+                <option value="all">All Prop Firms</option>
+                {PROP_FIRMS.map((firm) => (
+                  <option key={firm} value={firm}>
+                    {firm}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             {/* Clean typographic status tabs (zero pill-soup) */}
             <div className="flex flex-wrap items-center gap-5 text-[13px] font-medium">
@@ -326,6 +348,7 @@ export function ChallengesClient({
                           </h3>
                           <p className="mt-0.5 font-mono text-[11px] text-[var(--ink-soft)]">
                             {formatShortDate(c.purchase_date)}
+                            {c.prop_firm ? ` · ${c.prop_firm}` : ''}
                             {selectedTraderId === 'all' && traderNameMap.get(c.trader_id)
                               ? ` · ${traderNameMap.get(c.trader_id)}`
                               : ''}
@@ -407,6 +430,7 @@ export function ChallengesClient({
                             <ArrowUpDown className="h-3 w-3" />
                           </button>
                         </th>
+                        <th className="whitespace-nowrap px-3 py-3.5">Prop Firm</th>
                         <th className="px-3 py-3.5 text-right">
                           <button
                             type="button"
@@ -460,6 +484,9 @@ export function ChallengesClient({
                                   </span>
                                 )}
                               </div>
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-3.5 font-sans text-[12px] text-[var(--ink-body)]">
+                              {c.prop_firm || '—'}
                             </td>
                             <td className="whitespace-nowrap px-3 py-3.5 text-right text-[var(--ink-soft)]">
                               {formatCellUSD(c.cost)}
@@ -524,6 +551,7 @@ export function ChallengesClient({
                         <td className="sticky left-0 z-10 bg-[var(--bg-inset)] px-4 py-3.5 font-sans text-[12px] uppercase tracking-[0.04em] text-[var(--ink-soft)] shadow-[1px_0_0_0_var(--border-line)]">
                           Total ({challenges.length})
                         </td>
+                        <td className="px-3 py-3.5" />
                         <td className="px-3 py-3.5 text-right text-[var(--ink-body)]">
                           {formatCellUSD(columnTotals.cost)}
                         </td>
