@@ -13,7 +13,7 @@ import {
 import type { Challenge, Payout, Trader } from '@/lib/db';
 import type { UserProfile } from '@/lib/auth';
 import type { EconomicEvent } from '@/lib/economicCalendar';
-import { computeOverviewMetrics } from '@/lib/overviewMetrics';
+import { computeOverviewMetrics, getTraderShareRate } from '@/lib/overviewMetrics';
 import { AppNavbar, type DatePreset } from './AppNavbar';
 import { EconomicCalendarStrip } from './EconomicCalendarStrip';
 import { EquityCurveCard } from './EquityCurveCard';
@@ -87,6 +87,10 @@ export function OverviewClient({
       ? 'Consolidated Portfolio'
       : traders.find((t) => t.id === selectedTraderId)?.name || 'Trader Portfolio';
 
+  const userShareRate = getTraderShareRate(activeTraderName);
+  const userShareAmount = metrics.adjustedProfits * userShareRate;
+  const userSharePct = Math.round(userShareRate * 100);
+
   return (
     <div className="min-h-screen pb-24 lg:pb-12">
       <AppNavbar
@@ -154,21 +158,23 @@ export function OverviewClient({
             </div>
           </div>
 
-          {/* Signature Pastel Mint Grid Card: Adjusted Profit (4 cols) */}
+          {/* Signature Pastel Mint Grid Card: Adjusted Profit (Admin) / Your Share (User) */}
           <div className="pastel-grid-mint flex flex-col justify-between rounded-[28px] p-6 sm:p-7 lg:col-span-4">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#141414]/75">
-                Adjusted Profit
+                {isAdmin ? 'Adjusted Profit' : `Your Share (${userSharePct}%)`}
               </span>
               <Activity className="h-4 w-4 text-[#141414]/70" />
             </div>
 
             <div className="mt-4">
               <div className="font-mono text-[32px] font-semibold leading-[1.06] tracking-[-0.04em] tabular-nums text-[#141414] sm:text-[36px]">
-                {formatCurrency(metrics.adjustedProfits, true)}
+                {formatCurrency(isAdmin ? metrics.adjustedProfits : userShareAmount, true)}
               </div>
               <p className="mt-2 text-[13px] text-[#141414]/75">
-                After partial-gain losses &amp; personal payouts.
+                {isAdmin
+                  ? 'After partial-gain losses & personal payouts.'
+                  : `Your ${userSharePct}% profit share to receive.`}
               </p>
             </div>
           </div>

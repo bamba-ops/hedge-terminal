@@ -15,9 +15,13 @@ Across the filtered set of `challenges` and `payouts`:
 - **Total Losses**: sum of `Challenge Total PnL` for all challenges where `total < 0` *(negative value — must be visibly displayed in V2 KPI cards)*.
 - **Net PnL**: `Gross Profits + Total Losses`.
 - **Personal Payouts**: sum of `payout.amount`.
-- **Adjusted Profits** *(must be visibly displayed in V2 KPI cards)*:
+- **Adjusted Profits** *(Admin Overview)*:
   - `Gross Profits + specialChallengesTotalLoss - Personal Payouts`
   - Where `specialChallengesTotalLoss` is the sum of negative `Challenge Total PnL` values **only** for challenges that have at least one positive phase (`hasPositiveChallengePhase(c) === true`).
+- **User Profit Share** *(User / Trader ID Overview only — replaces raw Adjusted Profit)*:
+  - Standard trader IDs receive **50%** (`Adjusted Profits * 0.50`).
+  - Trader `momo` receives **20%** (`Adjusted Profits * 0.20`).
+  - Implemented via `getTraderShareRate(traderName)` in [`src/lib/overviewMetrics.ts`](../src/lib/overviewMetrics.ts).
 - **Active Accounts**: count of challenges where `Challenge Total PnL < 0` (initial cost not yet recovered / still in play).
 - **Losing Accounts**: count of negative challenges (`Challenge Total PnL < 0`).
 - **Profitable Closed Accounts**: count of challenges closed in profit (`Challenge Total PnL > 0`).

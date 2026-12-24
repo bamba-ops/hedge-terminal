@@ -71,6 +71,10 @@ function countWeekdaysInclusive(startStr: string, endStr: string): number {
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+export function getTraderShareRate(traderName: string): number {
+  return traderName.trim().toLowerCase() === 'momo' ? 0.2 : 0.5;
+}
+
 export function computeOverviewMetrics(
   challenges: Challenge[],
   payouts: Payout[],
