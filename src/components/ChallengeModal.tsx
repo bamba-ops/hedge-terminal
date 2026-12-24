@@ -1,103 +1,112 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { Challenge } from '@/lib/db';
-import { FUNDED_PHASE_FIELDS, FundedPhaseKey } from '@/lib/challengePhases';
+import { useMemo, useState } from 'react';
 import { X, Save, AlertCircle } from 'lucide-react';
+import type { Challenge, Trader } from '@/lib/db';
+import { FUNDED_PHASE_FIELDS, type FundedPhaseKey } from '@/lib/challengePhases';
 
 interface ChallengeModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (challengeData: Omit<Challenge, 'id'>) => Promise<void>;
-  traderId: string;
+  onSave: (data: Omit<Challenge, 'id'>) => Promise<void>;
+  traders: Trader[];
+  defaultTraderId: string;
   challenge?: Challenge | null;
 }
 
-export default function ChallengeModal({
+export function ChallengeModal({
   isOpen,
   onClose,
   onSave,
-  traderId,
+  traders,
+  defaultTraderId,
   challenge,
 }: ChallengeModalProps) {
-  const [accountName, setAccountName] = useState(() => challenge?.account_name || '');
-  const [purchaseDate, setPurchaseDate] = useState(() => challenge?.purchase_date || new Date().toISOString().split('T')[0]);
-  const [cost, setCost] = useState(() => (challenge?.cost ? String(Math.abs(challenge.cost)) : ''));
-  const [phase2, setPhase2] = useState(() => (challenge?.phase2_day1 !== null && challenge?.phase2_day1 !== undefined ? String(challenge.phase2_day1) : ''));
-  const [phase3, setPhase3] = useState(() => (challenge?.phase3_day2 !== null && challenge?.phase3_day2 !== undefined ? String(challenge.phase3_day2) : ''));
+  const initialTraderId =
+    challenge?.trader_id ||
+    (defaultTraderId !== 'all' ? defaultTraderId : traders[0]?.id || '');
+
+  const [traderId, setTraderId] = useState(initialTraderId);
+  const [accountName, setAccountName] = useState(challenge?.account_name || '');
+  const [purchaseDate, setPurchaseDate] = useState(
+    challenge?.purchase_date || new Date().toISOString().slice(0, 10)
+  );
+  const [cost, setCost] = useState(
+    challenge?.cost ? String(Math.abs(challenge.cost)) : ''
+  );
+  const [closedDate, setClosedDate] = useState(challenge?.closed_date || '');
+  const [phase2, setPhase2] = useState(
+    challenge?.phase2_day1 !== null && challenge?.phase2_day1 !== undefined
+      ? String(challenge.phase2_day1)
+      : ''
+  );
+  const [phase3, setPhase3] = useState(
+    challenge?.phase3_day2 !== null && challenge?.phase3_day2 !== undefined
+      ? String(challenge.phase3_day2)
+      : ''
+  );
   const [fundedPhases, setFundedPhases] = useState<Record<FundedPhaseKey, string>>(() => {
     const initial = {} as Record<FundedPhaseKey, string>;
-    for (const field of FUNDED_PHASE_FIELDS) {
-      const val = challenge?.[field.key];
-      initial[field.key] = val !== null && val !== undefined ? String(val) : '';
+    for (const f of FUNDED_PHASE_FIELDS) {
+      const val = challenge?.[f.key];
+      initial[f.key] = val !== null && val !== undefined ? String(val) : '';
     }
     return initial;
   });
-  const [phase9, setPhase9] = useState(() => (challenge?.phase9_payout !== null && challenge?.phase9_payout !== undefined ? String(challenge.phase9_payout) : ''));
-  const [closedDate, setClosedDate] = useState(() => challenge?.closed_date || '');
-  const [notes, setNotes] = useState(() => challenge?.notes || '');
-
+  const [phase9, setPhase9] = useState(
+    challenge?.phase9_payout !== null && challenge?.phase9_payout !== undefined
+      ? String(challenge.phase9_payout)
+      : ''
+  );
+  const [notes, setNotes] = useState(challenge?.notes || '');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleFundedChange = (key: FundedPhaseKey, val: string) => {
-    setFundedPhases((prev) => ({ ...prev, [key]: val }));
-  };
 
   const previewTotal = useMemo(() => {
     const costNum = cost.trim() !== '' ? -Math.abs(Number(cost) || 0) : 0;
     const p2 = Number(phase2) || 0;
     const p3 = Number(phase3) || 0;
-    const fundedSum = FUNDED_PHASE_FIELDS.reduce((sum, field) => sum + (Number(fundedPhases[field.key]) || 0), 0);
+    const fundedSum = FUNDED_PHASE_FIELDS.reduce(
+      (sum, f) => sum + (Number(fundedPhases[f.key]) || 0),
+      0
+    );
     const p9 = Number(phase9) || 0;
     return costNum + p2 + p3 + fundedSum + p9;
   }, [cost, phase2, phase3, fundedPhases, phase9]);
 
   if (!isOpen) return null;
 
-  const isCreateBlocked = !challenge && traderId === 'all';
-
-  const inputClass =
-    'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-violet-500 focus:ring-1 focus:ring-violet-500/30 dark:border-white/10 dark:bg-black/50 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-violet-500/60 dark:focus:ring-violet-500/30';
-  const labelClass = 'mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400';
-  const sectionClass = 'rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-black/30';
-
   const toNumOrNull = (val: string) => {
     if (val.trim() === '') return null;
-    const num = Number(val);
-    return Number.isNaN(num) ? null : num;
+    const n = Number(val);
+    return Number.isNaN(n) ? null : n;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (isCreateBlocked) {
-      setErrorMsg("Sélectionnez d'abord un profil pour rattacher ce challenge.");
+    if (!traderId) {
+      setErrorMsg('Please select a trader profile.');
       return;
     }
-
     if (!accountName.trim()) {
-      setErrorMsg('Le nom de compte est obligatoire.');
+      setErrorMsg('Account name is required.');
       return;
     }
-
     if (!purchaseDate) {
-      setErrorMsg("La date d'achat est obligatoire.");
+      setErrorMsg('Purchase date is required.');
       return;
     }
-
     const costNum = Number(cost);
     if (cost.trim() !== '' && (Number.isNaN(costNum) || costNum < 0)) {
-      setErrorMsg('Le coût doit être un nombre positif ou nul.');
+      setErrorMsg('Cost must be a positive number or zero.');
       return;
     }
 
     setIsSubmitting(true);
     setErrorMsg('');
-
     try {
-      const challengeData: Omit<Challenge, 'id'> = {
-        trader_id: challenge ? challenge.trader_id : traderId,
+      await onSave({
+        trader_id: traderId,
         account_name: accountName.trim(),
         purchase_date: purchaseDate,
         cost: cost.trim() !== '' ? -Math.abs(costNum) : 0,
@@ -119,256 +128,267 @@ export default function ChallengeModal({
         funded_day14: toNumOrNull(fundedPhases.funded_day14),
         funded_day15: toNumOrNull(fundedPhases.funded_day15),
         phase9_payout: toNumOrNull(phase9),
-        closed_date: closedDate.trim() ? closedDate.trim() : null,
+        closed_date: closedDate.trim() || null,
         notes: notes.trim() || null,
-      };
-
-      await onSave(challengeData);
+      });
       onClose();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Une erreur est survenue lors de la sauvegarde.';
-      setErrorMsg(message);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save challenge.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const inputClass =
+    'h-10 w-full rounded-[12px] border border-[var(--border-line)] bg-[var(--bg-inset)] px-3 font-mono text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-soft)] outline-none transition-[border-color] focus:border-[var(--border-strong)]';
+  const labelClass =
+    'mb-1.5 block text-[11px] font-medium text-[var(--ink-soft)]';
+
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-md transition-colors animate-fade-in dark:bg-black/80"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-md sm:p-5"
       onClick={onClose}
     >
-      <div className="flex min-h-full items-stretch justify-center p-0 sm:items-center sm:p-4">
-        <div
-          className="relative flex h-screen w-full max-w-4xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl transition-colors dark:border-white/10 dark:bg-[#121318] sm:h-auto sm:max-h-[90vh]"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/[0.06]">
-            <div>
-              <h3 className="text-sm font-semibold tracking-tight text-slate-900 sm:text-base dark:text-zinc-100">
-                {challenge ? 'Modifier le challenge' : 'Ajouter un challenge'}
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-                Saisissez les résultats et phases de votre compte de trading.
-              </p>
-            </div>
-
-            <button
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
+      <div
+        className="bento-card flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-[var(--border-line)] px-6 py-5">
+          <div>
+            <h2 className="text-[18px] font-semibold tracking-[-0.03em] text-[var(--ink-primary)]">
+              {challenge ? 'Edit Challenge' : 'New Challenge'}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-[var(--ink-soft)]">
+              Record evaluation, funded run days (F1–F15), and payout settlement.
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="pill-secondary inline-flex h-9 w-9 items-center justify-center text-[var(--ink-soft)] hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-4">
-              {isCreateBlocked && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-amber-900/40 bg-amber-950/20 p-3 text-xs text-amber-200">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>Sélectionnez un profil précis avant de créer un nouveau challenge.</span>
-                </div>
-              )}
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            {errorMsg && (
+              <div className="flex items-center gap-2.5 rounded-[14px] border border-[#f27482]/30 bg-[#f27482]/10 px-4 py-3 text-[13px] text-[var(--loss-ink)]">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
 
-              {errorMsg && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-rose-900/40 bg-rose-950/20 p-3 text-xs text-rose-300">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
-
-              {/* 1. Base info */}
-              <section className={sectionClass}>
-                <div className="mb-3 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  1. Informations générales
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <div>
-                    <label className={labelClass}>Nom du compte</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Ex: LFE050-TEST001"
-                      value={accountName}
-                      onChange={(e) => setAccountName(e.target.value)}
-                      className={inputClass}
-                      autoFocus
-                    />
-                  </div>
-
-                  <div>
-                    <label className={labelClass}>Date d&apos;achat</label>
-                    <input
-                      type="date"
-                      required
-                      value={purchaseDate}
-                      onChange={(e) => setPurchaseDate(e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div>
-                    <label className={labelClass}>Prix d&apos;achat ($)</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder="Ex: 84.00"
-                      value={cost}
-                      onChange={(e) => setCost(e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                        Date de clôture
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => setClosedDate(new Date().toISOString().split('T')[0])}
-                        className="text-[10px] text-emerald-400 hover:text-emerald-300"
-                      >
-                        Aujourd&apos;hui
-                      </button>
-                    </div>
-                    <input
-                      type="date"
-                      value={closedDate}
-                      onChange={(e) => setClosedDate(e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
-              </section>
-
-              {/* 2. Evaluation Phases */}
-              <section className={sectionClass}>
-                <div className="mb-3 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  2. Phases d&apos;évaluation
+            {/* 1. General Info */}
+            <section className="inset-tile space-y-4 p-5">
+              <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-soft)]">
+                1. Account Details
+              </h3>
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+                <div>
+                  <label className={labelClass}>Trader</label>
+                  <select
+                    value={traderId}
+                    onChange={(e) => setTraderId(e.target.value)}
+                    className={`${inputClass} font-sans`}
+                    required
+                  >
+                    {traders.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className={labelClass}>Phase 2 — Jour 1 ($)</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder="Ex: 104.94 ou -85.97"
-                      value={phase2}
-                      onChange={(e) => setPhase2(e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div>
-                    <label className={labelClass}>Phase 3 — Jour 2 ($)</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder="Ex: 198.71 ou -166.16"
-                      value={phase3}
-                      onChange={(e) => setPhase3(e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
-              </section>
-
-              {/* 3. Funded Phases & Payout */}
-              <section className={sectionClass}>
-                <div className="mb-3 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  3. Phases Funded (J1 à J15) &amp; Payout
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
-                  {FUNDED_PHASE_FIELDS.map((field) => (
-                    <div key={field.key}>
-                      <label className={labelClass}>{field.label}</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        placeholder="0.00"
-                        value={fundedPhases[field.key]}
-                        onChange={(e) => handleFundedChange(field.key, e.target.value)}
-                        className={inputClass}
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-3">
-                  <label className={labelClass}>Payout Retiré ($)</label>
+                <div>
+                  <label className={labelClass}>Account Name</label>
                   <input
-                    type="number"
-                    step="0.01"
-                    placeholder="Ex: 1786.00"
-                    value={phase9}
-                    onChange={(e) => setPhase9(e.target.value)}
+                    type="text"
+                    required
+                    placeholder="LFE050-001"
+                    value={accountName}
+                    onChange={(e) => setAccountName(e.target.value)}
+                    className={inputClass}
+                    autoFocus
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>Purchase Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={purchaseDate}
+                    onChange={(e) => setPurchaseDate(e.target.value)}
                     className={inputClass}
                   />
                 </div>
-              </section>
 
-              {/* 4. Notes */}
-              <section className={sectionClass}>
-                <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  4. Notes &amp; Observations
+                <div>
+                  <label className={labelClass}>Purchase Cost ($)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="84.00"
+                    value={cost}
+                    onChange={(e) => setCost(e.target.value)}
+                    className={inputClass}
+                  />
                 </div>
-                <textarea
-                  rows={3}
-                  placeholder="Notes complémentaires, contexte du compte, règles prop firm..."
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className={`${inputClass} font-sans resize-none`}
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label className="text-[11px] font-medium text-[var(--ink-soft)]">
+                      Closed Date
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setClosedDate(new Date().toISOString().slice(0, 10))}
+                      className="text-[11px] font-medium text-[var(--pastel-mint)] hover:underline cursor-pointer"
+                    >
+                      Today
+                    </button>
+                  </div>
+                  <input
+                    type="date"
+                    value={closedDate}
+                    onChange={(e) => setClosedDate(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* 2. Evaluation */}
+            <section className="inset-tile space-y-4 p-5">
+              <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-soft)]">
+                2. Evaluation Phases
+              </h3>
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label className={labelClass}>Phase 2 — Day 1 ($)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={phase2}
+                    onChange={(e) => setPhase2(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Phase 3 — Day 2 ($)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={phase3}
+                    onChange={(e) => setPhase3(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* 3. Funded Run F1–F15 & Payout */}
+            <section className="inset-tile space-y-4 p-5">
+              <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-soft)]">
+                3. Funded Run (F1 – F15) &amp; Payout
+              </h3>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                {FUNDED_PHASE_FIELDS.map((field) => (
+                  <div key={field.key}>
+                    <label className={labelClass}>Funded D{field.dayNumber} ({field.shortLabel})</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      placeholder="0.00"
+                      value={fundedPhases[field.key]}
+                      onChange={(e) =>
+                        setFundedPhases((prev) => ({ ...prev, [field.key]: e.target.value }))
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-1">
+                <label className={labelClass}>Payout Received ($)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={phase9}
+                  onChange={(e) => setPhase9(e.target.value)}
+                  className={inputClass}
                 />
-              </section>
-            </div>
+              </div>
+            </section>
 
-            {/* Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 p-4 dark:border-white/[0.06]">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] text-slate-500 font-medium dark:text-zinc-400">PnL Net Calculé :</span>
-                <span
-                  className={`font-mono text-sm font-bold ${
+            {/* 4. Notes */}
+            <section className="inset-tile space-y-3 p-5">
+              <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-soft)]">
+                4. Notes
+              </h3>
+              <textarea
+                rows={2}
+                placeholder="Optional account notes or prop firm context..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full resize-none rounded-[12px] border border-[var(--border-line)] bg-[var(--bg-inset)] px-3 py-2.5 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-soft)] outline-none focus:border-[var(--border-strong)]"
+              />
+            </section>
+          </div>
+
+          {/* Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-line)] px-6 py-4">
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-[12px] text-[var(--ink-soft)]">Computed Net PnL</span>
+              <span
+                className="font-mono text-[16px] font-semibold tabular-nums"
+                style={{
+                  color:
                     previewTotal > 0
-                      ? 'text-emerald-600 dark:text-emerald-400'
+                      ? 'var(--pastel-mint)'
                       : previewTotal < 0
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-slate-500 dark:text-zinc-400'
-                  }`}
-                >
-                  {previewTotal > 0 ? '+' : ''}
-                  {new Intl.NumberFormat('en-US', {
-                    style: 'currency',
-                    currency: 'USD',
-                  }).format(previewTotal)}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  disabled={isSubmitting}
-                  className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/20 dark:hover:text-white"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting || isCreateBlocked}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-500 disabled:opacity-40"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  <span>{isSubmitting ? 'Enregistrement...' : 'Sauvegarder'}</span>
-                </button>
-              </div>
+                      ? 'var(--loss-ink)'
+                      : 'var(--ink-primary)',
+                }}
+              >
+                {previewTotal > 0 ? '+' : ''}
+                {new Intl.NumberFormat('en-US', {
+                  style: 'currency',
+                  currency: 'USD',
+                }).format(previewTotal)}
+              </span>
             </div>
-          </form>
-        </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isSubmitting}
+                className="pill-secondary h-10 px-5 text-[13px] font-medium cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="pill-primary inline-flex h-10 items-center gap-2 px-5 text-[13px] font-medium cursor-pointer disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{isSubmitting ? 'Saving...' : 'Save Challenge'}</span>
+              </button>
+            </div>
+          </div>
+        </form>
       </div>
     </div>
   );

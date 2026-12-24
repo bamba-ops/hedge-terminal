@@ -1,66 +1,97 @@
 'use client';
 
+import { useEffect, useState, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useTheme } from 'next-themes';
-import { Sun, Moon, Monitor } from 'lucide-react';
-import { useIsMounted } from '@/lib/useMounted';
+import { Moon, Sun } from 'lucide-react';
 
-export default function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  const mounted = useIsMounted();
+type DocumentWithTransition = Document & {
+  startViewTransition?: (callback: () => void) => {
+    ready: Promise<void>;
+  };
+};
 
-  if (!mounted) {
-    return (
-      <div className="flex h-8 w-[92px] items-center justify-center rounded-lg border border-slate-200 bg-slate-100/50 p-0.5 dark:border-white/[0.08] dark:bg-white/[0.03]" />
+export function ThemeToggle() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true);
+  }, []);
+
+  const isDark = !mounted || resolvedTheme === 'dark';
+
+  const applyTheme = (nextResolved: 'dark' | 'light') => {
+    const osPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const osTheme = osPrefersDark ? 'dark' : 'light';
+    // If toggling back to match the OS theme, store 'system' so future OS changes are followed automatically
+    const targetSetting = nextResolved === osTheme ? 'system' : nextResolved;
+
+    flushSync(() => {
+      setTheme(targetSetting);
+    });
+    document.documentElement.classList.toggle('dark', nextResolved === 'dark');
+    document.documentElement.style.colorScheme = nextResolved;
+  };
+
+  const handleToggle = (e: MouseEvent<HTMLButtonElement>) => {
+    const nextResolved = isDark ? 'light' : 'dark';
+    const doc = document as DocumentWithTransition;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!doc.startViewTransition || prefersReducedMotion) {
+      applyTheme(nextResolved);
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
     );
-  }
+
+    const transition = doc.startViewTransition(() => {
+      applyTheme(nextResolved);
+    });
+
+    transition.ready.then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${endRadius}px at ${x}px ${y}px)`,
+          ],
+        },
+        {
+          duration: 520,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          pseudoElement: '::view-transition-new(root)',
+        }
+      );
+    });
+  };
 
   return (
-    <div
-      className="flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 shadow-2xs backdrop-blur-md dark:border-white/[0.08] dark:bg-white/[0.03]"
-      role="radiogroup"
-      aria-label="Thème d'affichage"
+    <button
+      type="button"
+      onClick={handleToggle}
+      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      className="pill-secondary relative inline-flex h-9 w-9 items-center justify-center overflow-hidden text-[var(--ink-soft)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink-soft)] cursor-pointer"
     >
-      <button
-        type="button"
-        onClick={() => setTheme('light')}
-        className={`flex h-7 w-8 items-center justify-center rounded-lg transition-all ${
-          theme === 'light'
-            ? 'bg-white text-amber-500 shadow-xs border border-slate-200/80 dark:bg-white/10 dark:border-transparent'
-            : 'text-slate-500 hover:text-slate-800 dark:text-zinc-500 dark:hover:text-zinc-300'
+      <Sun
+        className={`h-4 w-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isDark ? 'rotate-0 scale-100 opacity-100' : 'rotate-90 scale-0 opacity-0'
         }`}
-        title="Mode Clair"
-        aria-label="Activer le mode clair"
-      >
-        <Sun className="h-3.5 w-3.5" />
-      </button>
-
-      <button
-        type="button"
-        onClick={() => setTheme('system')}
-        className={`flex h-7 w-8 items-center justify-center rounded-lg transition-all ${
-          theme === 'system'
-            ? 'bg-white text-violet-600 shadow-xs border border-slate-200/80 dark:bg-white/10 dark:text-violet-400 dark:border-transparent'
-            : 'text-slate-500 hover:text-slate-800 dark:text-zinc-500 dark:hover:text-zinc-300'
+      />
+      <Moon
+        className={`absolute h-4 w-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isDark ? '-rotate-90 scale-0 opacity-0' : 'rotate-0 scale-100 opacity-100'
         }`}
-        title="Automatique (Système)"
-        aria-label="Activer le mode automatique selon le système"
-      >
-        <Monitor className="h-3.5 w-3.5" />
-      </button>
-
-      <button
-        type="button"
-        onClick={() => setTheme('dark')}
-        className={`flex h-7 w-8 items-center justify-center rounded-lg transition-all ${
-          theme === 'dark'
-            ? 'bg-white text-indigo-500 shadow-xs border border-slate-200/80 dark:bg-white/10 dark:text-indigo-400 dark:border-transparent'
-            : 'text-slate-500 hover:text-slate-800 dark:text-zinc-500 dark:hover:text-zinc-300'
-        }`}
-        title="Mode Sombre"
-        aria-label="Activer le mode sombre"
-      >
-        <Moon className="h-3.5 w-3.5" />
-      </button>
-    </div>
+      />
+    </button>
   );
 }

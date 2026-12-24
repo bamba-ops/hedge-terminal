@@ -1,186 +1,188 @@
 'use client';
 
 import { useState } from 'react';
-import { Payout } from '@/lib/db';
 import { X, Save, AlertCircle } from 'lucide-react';
+import type { Payout, Trader } from '@/lib/db';
 
 interface PayoutModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (payoutData: Omit<Payout, 'id'>) => Promise<void>;
-  traderId: string;
+  onSave: (data: Omit<Payout, 'id'>) => Promise<void>;
+  traders: Trader[];
+  defaultTraderId: string;
   payout?: Payout | null;
 }
 
-export default function PayoutModal({
+export function PayoutModal({
   isOpen,
   onClose,
   onSave,
-  traderId,
+  traders,
+  defaultTraderId,
   payout,
 }: PayoutModalProps) {
-  const [amount, setAmount] = useState(() => (payout?.amount ? String(payout.amount) : ''));
-  const [payoutDate, setPayoutDate] = useState(() => payout?.payout_date || new Date().toISOString().split('T')[0]);
-  const [notes, setNotes] = useState(() => payout?.notes || '');
+  const initialTraderId =
+    payout?.trader_id ||
+    (defaultTraderId !== 'all' ? defaultTraderId : traders[0]?.id || '');
 
+  const [traderId, setTraderId] = useState(initialTraderId);
+  const [amount, setAmount] = useState(payout?.amount ? String(payout.amount) : '');
+  const [payoutDate, setPayoutDate] = useState(
+    payout?.payout_date || new Date().toISOString().slice(0, 10)
+  );
+  const [notes, setNotes] = useState(payout?.notes || '');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const isCreateBlocked = !payout && traderId === 'all';
-
-  const inputClass =
-    'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-violet-500 focus:ring-1 focus:ring-violet-500/30 dark:border-white/10 dark:bg-black/50 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-violet-500/60 dark:focus:ring-violet-500/30';
-  const labelClass = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400';
-  const sectionClass = 'rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-black/30';
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (isCreateBlocked) {
-      setErrorMsg("Sélectionnez d'abord un profil pour rattacher ce retrait.");
+    if (!traderId) {
+      setErrorMsg('Please select a trader profile.');
       return;
     }
-
-    const amountNum = Number(amount);
-    if (Number.isNaN(amountNum) || amountNum <= 0) {
-      setErrorMsg('Le montant doit être un nombre supérieur à 0.');
+    const parsedAmount = Number(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setErrorMsg('Amount must be greater than zero.');
       return;
     }
-
     if (!payoutDate) {
-      setErrorMsg('La date de retrait est obligatoire.');
+      setErrorMsg('Payout date is required.');
       return;
     }
 
     setIsSubmitting(true);
     setErrorMsg('');
-
     try {
-      const payoutData = {
-        trader_id: payout ? payout.trader_id : traderId,
-        amount: amountNum,
+      await onSave({
+        trader_id: traderId,
+        amount: parsedAmount,
         payout_date: payoutDate,
         notes: notes.trim() || null,
-      };
-
-      await onSave(payoutData);
+      });
       onClose();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Une erreur est survenue lors de la sauvegarde.';
-      setErrorMsg(message);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save payout.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const inputClass =
+    'h-11 w-full rounded-[14px] border border-[var(--border-line)] bg-[var(--bg-inset)] px-3.5 text-[14px] text-[var(--ink-primary)] placeholder:text-[var(--ink-soft)] outline-none focus:border-[var(--border-strong)]';
+  const labelClass = 'mb-1.5 block text-[12px] font-medium text-[var(--ink-soft)]';
+
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-md transition-colors animate-fade-in dark:bg-black/80"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-md"
       onClick={onClose}
     >
-      <div className="flex min-h-full items-stretch justify-center p-0 sm:items-center sm:p-4">
-        <div
-          className="relative flex h-screen w-full max-w-lg flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl transition-colors dark:border-white/[0.08] dark:bg-[#0c0d12] sm:h-auto sm:max-h-[90vh]"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-white/[0.06]">
-            <div>
-              <h3 className="text-sm font-semibold tracking-tight text-slate-900 sm:text-base dark:text-zinc-100">
-                {payout ? 'Modifier le retrait' : 'Ajouter un retrait'}
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-                Enregistrez un retrait de gains pour ajuster votre trésorerie.
-              </p>
-            </div>
+      <div
+        className="bento-card w-full max-w-md overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-[var(--border-line)] px-6 py-5">
+          <div>
+            <h2 className="text-[18px] font-semibold tracking-[-0.03em] text-[var(--ink-primary)]">
+              {payout ? 'Edit Payout' : 'Record Payout'}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-[var(--ink-soft)]">
+              Log a personal profit withdrawal for a trader profile.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="pill-secondary inline-flex h-9 w-9 items-center justify-center text-[var(--ink-soft)] hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-            <button
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+        <form onSubmit={handleSubmit} className="space-y-4 p-6">
+          {errorMsg && (
+            <div className="flex items-center gap-2 rounded-[14px] border border-[#f27482]/30 bg-[#f27482]/10 px-4 py-3 text-[13px] text-[var(--loss-ink)]">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          <div>
+            <label className={labelClass}>Trader</label>
+            <select
+              value={traderId}
+              onChange={(e) => setTraderId(e.target.value)}
+              className={inputClass}
+              required
             >
-              <X className="h-4 w-4" />
-            </button>
+              {traders.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-4">
-              {isCreateBlocked && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-amber-900/40 bg-amber-950/20 p-3 text-xs text-amber-200">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>Sélectionnez un profil précis avant d&apos;enregistrer un retrait.</span>
-                </div>
-              )}
-
-              {errorMsg && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-rose-900/40 bg-rose-950/20 p-3 text-xs text-rose-300">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
-
-              <div className={sectionClass}>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className={labelClass}>Montant ($)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      required
-                      placeholder="Ex: 1250"
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      className={inputClass}
-                      autoFocus
-                    />
-                  </div>
-
-                  <div>
-                    <label className={labelClass}>Date de retrait</label>
-                    <input
-                      type="date"
-                      required
-                      value={payoutDate}
-                      onChange={(e) => setPayoutDate(e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-3">
-                  <label className={labelClass}>Notes ou référence</label>
-                  <textarea
-                    rows={2}
-                    placeholder="Ex: Virement reçu sur compte..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    className={`${inputClass} resize-none`}
-                  />
-                </div>
-              </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className={labelClass}>Amount ($)</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                placeholder="1500.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className={`${inputClass} font-mono`}
+                autoFocus
+              />
             </div>
 
-            {/* Footer */}
-            <div className="flex items-center justify-end gap-2 border-t border-slate-200 p-4 dark:border-white/[0.06]">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/20 dark:hover:text-white"
-              >
-                Annuler
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting || isCreateBlocked}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-500 disabled:opacity-40"
-              >
-                <Save className="h-3.5 w-3.5" />
-                <span>{isSubmitting ? 'Enregistrement...' : 'Sauvegarder'}</span>
-              </button>
+            <div>
+              <label className={labelClass}>Payout Date</label>
+              <input
+                type="date"
+                required
+                value={payoutDate}
+                onChange={(e) => setPayoutDate(e.target.value)}
+                className={`${inputClass} font-mono`}
+              />
             </div>
-          </form>
-        </div>
+          </div>
+
+          <div>
+            <label className={labelClass}>Notes</label>
+            <textarea
+              rows={3}
+              placeholder="Optional reference, prop firm split, bank transfer..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="w-full resize-none rounded-[14px] border border-[var(--border-line)] bg-[var(--bg-inset)] px-3.5 py-2.5 text-[14px] text-[var(--ink-primary)] placeholder:text-[var(--ink-soft)] outline-none focus:border-[var(--border-strong)]"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="pill-secondary h-10 px-5 text-[13px] font-medium cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="pill-primary inline-flex h-10 items-center gap-2 px-5 text-[13px] font-medium cursor-pointer disabled:opacity-50"
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>{isSubmitting ? 'Saving...' : 'Save Payout'}</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

@@ -1,109 +1,144 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import * as db from '@/lib/db';
+import { requireAdmin } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
+import type { Challenge, Payout, Trader } from '@/lib/db';
 
-export async function getTradersAction() {
-  return await db.getTraders();
-}
-
-export async function createTraderAction(name: string) {
-  const newTrader = await db.createTrader(name);
+function revalidateAllDashboardRoutes() {
   revalidatePath('/');
-  return newTrader;
+  revalidatePath('/challenges');
+  revalidatePath('/payouts');
+  revalidatePath('/daily');
+  revalidatePath('/settings');
 }
 
-export async function updateTraderAction(id: string, name: string) {
-  const updatedTrader = await db.updateTrader(id, name);
-  revalidatePath('/');
-  return updatedTrader;
+export async function createTraderAction(name: string): Promise<Trader> {
+  await requireAdmin();
+  const cleanName = name.trim();
+  if (!cleanName) throw new Error('Trader name cannot be empty.');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('traders')
+    .insert([{ name: cleanName }])
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  revalidateAllDashboardRoutes();
+  return data as Trader;
 }
 
-export async function deleteTraderAction(id: string) {
-  await db.deleteTrader(id);
-  revalidatePath('/');
+export async function updateTraderAction(id: string, name: string): Promise<Trader> {
+  await requireAdmin();
+  const cleanName = name.trim();
+  if (!cleanName) throw new Error('Trader name cannot be empty.');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('traders')
+    .update({ name: cleanName })
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  revalidateAllDashboardRoutes();
+  return data as Trader;
 }
 
-export async function getChallengesAction(traderId?: string) {
-  return await db.getChallenges(traderId);
+export async function deleteTraderAction(id: string): Promise<void> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.from('traders').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+  revalidateAllDashboardRoutes();
 }
 
-export async function createChallengeAction(challenge: Omit<db.Challenge, 'id'>) {
-  const newChallenge = await db.createChallenge(challenge);
-  revalidatePath('/');
-  return newChallenge;
+export async function createChallengeAction(
+  challenge: Omit<Challenge, 'id'>
+): Promise<Challenge> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const now = new Date().toISOString();
+
+  const { data, error } = await supabase
+    .from('challenges')
+    .insert([{ ...challenge, created_at: now, updated_at: now }])
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  revalidateAllDashboardRoutes();
+  return data as Challenge;
 }
 
-export async function updateChallengeAction(id: string, challenge: Partial<Omit<db.Challenge, 'id' | 'trader_id'>>) {
-  const updated = await db.updateChallenge(id, challenge);
-  revalidatePath('/');
-  return updated;
+export async function updateChallengeAction(
+  id: string,
+  challenge: Partial<Omit<Challenge, 'id'>>
+): Promise<Challenge> {
+  await requireAdmin();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('challenges')
+    .update({ ...challenge, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  revalidateAllDashboardRoutes();
+  return data as Challenge;
 }
 
-export async function deleteChallengeAction(id: string) {
-  await db.deleteChallenge(id);
-  revalidatePath('/');
+export async function deleteChallengeAction(id: string): Promise<void> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.from('challenges').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+  revalidateAllDashboardRoutes();
 }
 
-export async function getPayoutsAction(traderId?: string) {
-  return await db.getPayouts(traderId);
+export async function createPayoutAction(payout: Omit<Payout, 'id'>): Promise<Payout> {
+  await requireAdmin();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('payouts')
+    .insert([{ ...payout, created_at: new Date().toISOString() }])
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  revalidateAllDashboardRoutes();
+  return data as Payout;
 }
 
-export async function createPayoutAction(payout: Omit<db.Payout, 'id'>) {
-  const newPayout = await db.createPayout(payout);
-  revalidatePath('/');
-  return newPayout;
+export async function updatePayoutAction(
+  id: string,
+  payout: Partial<Omit<Payout, 'id'>>
+): Promise<Payout> {
+  await requireAdmin();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('payouts')
+    .update(payout)
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  revalidateAllDashboardRoutes();
+  return data as Payout;
 }
 
-export async function updatePayoutAction(id: string, payout: Partial<Omit<db.Payout, 'id' | 'trader_id'>>) {
-  const updated = await db.updatePayout(id, payout);
-  revalidatePath('/');
-  return updated;
-}
-
-export async function deletePayoutAction(id: string) {
-  await db.deletePayout(id);
-  revalidatePath('/');
-}
-
-export async function getTripDataAction() {
-  return await db.getTripData();
-}
-
-export async function createTripParticipantAction(name: string, isMe = false) {
-  const participant = await db.createTripParticipant(name, isMe);
-  revalidatePath('/voyage');
-  return participant;
-}
-
-export async function setTripParticipantAsMeAction(id: string) {
-  await db.setTripParticipantAsMe(id);
-  revalidatePath('/voyage');
-}
-
-export async function deleteTripParticipantAction(id: string) {
-  await db.deleteTripParticipant(id);
-  revalidatePath('/voyage');
-}
-
-export async function createTripExpenseAction(input: db.CreateTripExpenseInput) {
-  const result = await db.createTripExpense(input);
-  revalidatePath('/voyage');
-  return result;
-}
-
-export async function deleteTripExpenseAction(id: string) {
-  await db.deleteTripExpense(id);
-  revalidatePath('/voyage');
-}
-
-export async function createTripCreditAction(input: db.CreateTripCreditInput) {
-  const credit = await db.createTripCredit(input);
-  revalidatePath('/voyage');
-  return credit;
-}
-
-export async function deleteTripCreditAction(id: string) {
-  await db.deleteTripCredit(id);
-  revalidatePath('/voyage');
+export async function deletePayoutAction(id: string): Promise<void> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.from('payouts').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+  revalidateAllDashboardRoutes();
 }
